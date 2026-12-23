@@ -1,0 +1,399 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T12:50:49.157Z",
+  "title": "Design System: Mart Gjepali",
+  "extensions": {
+    "colorMeta": {
+      "ivory": {
+        "displayName": "Ivory",
+        "role": "neutral",
+        "canonical": "#fffaf1",
+        "tonalRamp": [
+          "oklch(15% 0.007 85)",
+          "oklch(26% 0.015 85)",
+          "oklch(38% 0.021 85)",
+          "oklch(49% 0.030 85)",
+          "oklch(61% 0.033 85)",
+          "oklch(72% 0.028 85)",
+          "oklch(84% 0.017 85)",
+          "oklch(95% 0.006 85)"
+        ]
+      },
+      "wheat": {
+        "displayName": "Wheat",
+        "role": "neutral",
+        "canonical": "#f4dfbb",
+        "tonalRamp": [
+          "oklch(15% 0.007 78)",
+          "oklch(26% 0.015 78)",
+          "oklch(38% 0.021 78)",
+          "oklch(49% 0.030 78)",
+          "oklch(61% 0.033 78)",
+          "oklch(72% 0.028 78)",
+          "oklch(84% 0.017 78)",
+          "oklch(95% 0.006 78)"
+        ]
+      },
+      "midnight": {
+        "displayName": "Midnight",
+        "role": "neutral",
+        "canonical": "#121929",
+        "tonalRamp": [
+          "oklch(15% 0.007 265)",
+          "oklch(26% 0.015 265)",
+          "oklch(38% 0.021 265)",
+          "oklch(49% 0.030 265)",
+          "oklch(61% 0.033 265)",
+          "oklch(72% 0.028 265)",
+          "oklch(84% 0.017 265)",
+          "oklch(95% 0.006 265)"
+        ]
+      },
+      "enamel": {
+        "displayName": "Enamel",
+        "role": "neutral",
+        "canonical": "#222820",
+        "tonalRamp": [
+          "oklch(15% 0.007 138)",
+          "oklch(26% 0.015 138)",
+          "oklch(38% 0.021 138)",
+          "oklch(49% 0.030 138)",
+          "oklch(61% 0.033 138)",
+          "oklch(72% 0.028 138)",
+          "oklch(84% 0.017 138)",
+          "oklch(95% 0.006 138)"
+        ]
+      },
+      "parchment": {
+        "displayName": "Parchment",
+        "role": "neutral",
+        "canonical": "#fff2d5",
+        "tonalRamp": [
+          "oklch(15% 0.007 80)",
+          "oklch(26% 0.015 80)",
+          "oklch(38% 0.021 80)",
+          "oklch(49% 0.030 80)",
+          "oklch(61% 0.033 80)",
+          "oklch(72% 0.028 80)",
+          "oklch(84% 0.017 80)",
+          "oklch(95% 0.006 80)"
+        ]
+      },
+      "walnut": {
+        "displayName": "Walnut",
+        "role": "neutral",
+        "canonical": "#281908",
+        "tonalRamp": [
+          "oklch(15% 0.007 65)",
+          "oklch(26% 0.015 65)",
+          "oklch(38% 0.021 65)",
+          "oklch(49% 0.030 65)",
+          "oklch(61% 0.033 65)",
+          "oklch(72% 0.028 65)",
+          "oklch(84% 0.017 65)",
+          "oklch(95% 0.006 65)"
+        ]
+      },
+      "brass": {
+        "displayName": "Brass",
+        "role": "primary",
+        "canonical": "#c09348",
+        "tonalRamp": [
+          "oklch(15% 0.020 78)",
+          "oklch(26% 0.045 78)",
+          "oklch(38% 0.065 78)",
+          "oklch(49% 0.090 78)",
+          "oklch(61% 0.100 78)",
+          "oklch(72% 0.084 78)",
+          "oklch(84% 0.050 78)",
+          "oklch(95% 0.017 78)"
+        ]
+      },
+      "amber": {
+        "displayName": "Amber",
+        "role": "primary",
+        "canonical": "#fac67d",
+        "tonalRamp": [
+          "oklch(15% 0.020 72)",
+          "oklch(26% 0.045 72)",
+          "oklch(38% 0.065 72)",
+          "oklch(49% 0.090 72)",
+          "oklch(61% 0.100 72)",
+          "oklch(72% 0.084 72)",
+          "oklch(84% 0.050 72)",
+          "oklch(95% 0.017 72)"
+        ]
+      },
+      "focus": {
+        "displayName": "Focus",
+        "role": "primary",
+        "canonical": "#fca947",
+        "tonalRamp": [
+          "oklch(15% 0.020 62)",
+          "oklch(26% 0.045 62)",
+          "oklch(38% 0.065 62)",
+          "oklch(49% 0.090 62)",
+          "oklch(61% 0.100 62)",
+          "oklch(72% 0.084 62)",
+          "oklch(84% 0.050 62)",
+          "oklch(95% 0.017 62)"
+        ]
+      },
+      "pine": {
+        "displayName": "Pine",
+        "role": "secondary",
+        "canonical": "#316252",
+        "tonalRamp": [
+          "oklch(15% 0.020 170)",
+          "oklch(26% 0.045 170)",
+          "oklch(38% 0.065 170)",
+          "oklch(49% 0.090 170)",
+          "oklch(61% 0.100 170)",
+          "oklch(72% 0.084 170)",
+          "oklch(84% 0.050 170)",
+          "oklch(95% 0.017 170)"
+        ]
+      },
+      "track": {
+        "displayName": "Track",
+        "role": "neutral",
+        "canonical": "#776e57",
+        "tonalRamp": [
+          "oklch(15% 0.007 91)",
+          "oklch(26% 0.015 91)",
+          "oklch(38% 0.021 91)",
+          "oklch(49% 0.030 91)",
+          "oklch(61% 0.033 91)",
+          "oklch(72% 0.028 91)",
+          "oklch(84% 0.017 91)",
+          "oklch(95% 0.006 91)"
+        ]
+      },
+      "ink": {
+        "displayName": "Ink",
+        "role": "neutral",
+        "canonical": "#302715",
+        "tonalRamp": [
+          "oklch(15% 0.007 85)",
+          "oklch(26% 0.015 85)",
+          "oklch(38% 0.021 85)",
+          "oklch(49% 0.030 85)",
+          "oklch(61% 0.033 85)",
+          "oklch(72% 0.028 85)",
+          "oklch(84% 0.017 85)",
+          "oklch(95% 0.006 85)"
+        ]
+      },
+      "panel-title": {
+        "displayName": "Panel Title",
+        "role": "neutral",
+        "canonical": "#fff5df",
+        "tonalRamp": [
+          "oklch(15% 0.007 79)",
+          "oklch(26% 0.015 79)",
+          "oklch(38% 0.021 79)",
+          "oklch(49% 0.030 79)",
+          "oklch(61% 0.033 79)",
+          "oklch(72% 0.028 79)",
+          "oklch(84% 0.017 79)",
+          "oklch(95% 0.006 79)"
+        ]
+      },
+      "panel-copy": {
+        "displayName": "Panel Copy",
+        "role": "neutral",
+        "canonical": "#f0ebdd",
+        "tonalRamp": [
+          "oklch(15% 0.007 89)",
+          "oklch(26% 0.015 89)",
+          "oklch(38% 0.021 89)",
+          "oklch(49% 0.030 89)",
+          "oklch(61% 0.033 89)",
+          "oklch(72% 0.028 89)",
+          "oklch(84% 0.017 89)",
+          "oklch(95% 0.006 89)"
+        ]
+      },
+      "coffee": {
+        "displayName": "Coffee",
+        "role": "neutral",
+        "canonical": "#392c24"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Name in the header."
+      },
+      "role": {
+        "displayName": "Role",
+        "purpose": "Professional role."
+      },
+      "menu": {
+        "displayName": "Menu",
+        "purpose": "Menu trigger."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Object labels."
+      },
+      "reading": {
+        "displayName": "Reading",
+        "purpose": "Desktop station values."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Dialog title."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Dialog subheading."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Dialog paragraphs."
+      },
+      "destination": {
+        "displayName": "Destination",
+        "purpose": "Dialog navigation rows."
+      }
+    },
+    "shadows": [
+      {
+        "name": "station",
+        "value": "inset 0 0 0 2px #fff6d8, 0 3px 0 #7b5425, 0 7px 14px #21150452",
+        "purpose": "Brass edge and cast shadow."
+      },
+      {
+        "name": "dialog",
+        "value": "0 20px 65px #0f0a05a6",
+        "purpose": "Lift content over the room."
+      }
+    ],
+    "motion": [
+      {
+        "name": "auto",
+        "value": "transform 0.22s",
+        "purpose": "Slide the thumb."
+      },
+      {
+        "name": "backdrop",
+        "value": "opacity 1.55s",
+        "purpose": "Transition to night."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-width",
+        "value": "820px"
+      },
+      {
+        "name": "portrait-aspect",
+        "value": "1/1"
+      },
+      {
+        "name": "room-aspect",
+        "value": "7/5"
+      },
+      {
+        "name": "short-landscape-height",
+        "value": "580px"
+      },
+      {
+        "name": "narrow-landscape-width",
+        "value": "670px"
+      },
+      {
+        "name": "small-width",
+        "value": "360px"
+      }
+    ],
+    "focus": {
+      "outline": "3px solid #fca947",
+      "offset": "3px"
+    },
+    "backdrop": {
+      "background": "#150e0885",
+      "filter": "blur(6px)"
+    }
+  },
+  "components": [
+    {
+      "name": "Menu",
+      "kind": "button",
+      "refersTo": "menu",
+      "description": "Open the list of destinations.",
+      "html": "<div class=\"ds-preview\"><button class=\"ds-menu\">Menu<i></i></button></div>",
+      "css": ".ds-preview{background:#222820;padding:20px;color:#fff5df;font-family:\"Rethink Sans Variable\",sans-serif}.ds-preview button{display:flex;align-items:center;justify-content:center;color:inherit;font:inherit;cursor:pointer;border:0;background:none;padding:0}.ds-preview button:focus-visible{outline:3px solid #fca947;outline-offset:3px;border-radius:8px}.ds-preview .ds-menu{color:#fffaf1;gap:16px;font-weight:650;font-size:clamp(17px,1.35vw,24px);min-height:44px}.ds-menu i{box-sizing:border-box;width:30px;height:13px;border-block:3px solid}.ds-preview .ds-menu:is(:hover,:active){color:#ffd489}"
+    },
+    {
+      "name": "Time dial",
+      "kind": "custom",
+      "refersTo": "station",
+      "description": "Step through times of day.",
+      "html": "<div class=\"ds-preview\"><div class=\"ds-dial\"><button aria-label=\"Time: Late Afternoon\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6h4\"/></svg>Late Afternoon</button><button aria-label=\"Previous Time\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M15 6l-6 6 6 6\"/></svg></button><button aria-label=\"Next Time\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M9 6l6 6-6 6\"/></svg></button></div></div>",
+      "css": ".ds-preview{background:#222820;padding:20px;color:#fff5df;font-family:\"Rethink Sans Variable\",sans-serif}.ds-preview button{display:flex;align-items:center;justify-content:center;color:inherit;font:inherit;cursor:pointer;border:0;background:none;padding:0}.ds-preview button:focus-visible{outline:3px solid #fca947;outline-offset:3px;border-radius:8px}.ds-dial{display:flex;align-items:center;justify-content:center;background:linear-gradient(#fff8e4,#efdfbe);border:2px solid #c09348;border-radius:50px;box-shadow:inset 0 0 0 2px #fff6d8, 0 3px 0 #7b5425, 0 7px 14px #21150452;padding:0 12px;color:#302715;font-size:clamp(16px,1.15vw,21px);font-weight:600;min-height:56px}.ds-dial button{gap:10px;min-width:30px;min-height:44px;border-radius:12px}.ds-dial button:is(:hover,:active){background:#9a651521}"
+    },
+    {
+      "name": "Auto off",
+      "kind": "button",
+      "refersTo": "auto-track",
+      "description": "Show automatic cycling status.",
+      "html": "<div class=\"ds-preview\"><button class=\"ds-auto\" role=\"switch\" aria-checked=\"false\">Auto<i></i></button></div>",
+      "css": ".ds-preview{background:#fff8e4;padding:20px;color:#302715;font-family:\"Rethink Sans Variable\",sans-serif}.ds-preview button{display:flex;align-items:center;justify-content:center;color:inherit;font:inherit;cursor:pointer;border:0;background:none;padding:0}.ds-preview button:focus-visible{outline:3px solid #fca947;outline-offset:3px;border-radius:8px}.ds-preview .ds-auto{gap:10px;min-height:44px;border-radius:12px;font-weight:600}.ds-auto i{box-sizing:border-box;width:50px;height:28px;padding:3px;border-radius:20px;background:#776e57;box-shadow:inset 0 2px 4px #321b0c66}.ds-auto i:before{content:\"\";display:block;width:22px;height:22px;border-radius:50%;background:linear-gradient(#fff8d8,#eec17b);box-shadow:0 2px 4px #29160555;transition:transform .22s}.ds-auto[aria-checked=true] i{background:#316252}.ds-auto[aria-checked=true] i:before{transform:translateX(22px)}.ds-preview .ds-auto:is(:hover,:active){background:#9a651521}@media(prefers-reduced-motion:reduce){.ds-auto i:before{transition:none}}"
+    },
+    {
+      "name": "Auto on",
+      "kind": "button",
+      "refersTo": "auto-track-checked",
+      "description": "Show automatic cycling status.",
+      "html": "<div class=\"ds-preview\"><button class=\"ds-auto\" role=\"switch\" aria-checked=\"true\">Auto<i></i></button></div>",
+      "css": ".ds-preview{background:#fff8e4;padding:20px;color:#302715;font-family:\"Rethink Sans Variable\",sans-serif}.ds-preview button{display:flex;align-items:center;justify-content:center;color:inherit;font:inherit;cursor:pointer;border:0;background:none;padding:0}.ds-preview button:focus-visible{outline:3px solid #fca947;outline-offset:3px;border-radius:8px}.ds-preview .ds-auto{gap:10px;min-height:44px;border-radius:12px;font-weight:600}.ds-auto i{box-sizing:border-box;width:50px;height:28px;padding:3px;border-radius:20px;background:#776e57;box-shadow:inset 0 2px 4px #321b0c66}.ds-auto i:before{content:\"\";display:block;width:22px;height:22px;border-radius:50%;background:linear-gradient(#fff8d8,#eec17b);box-shadow:0 2px 4px #29160555;transition:transform .22s}.ds-auto[aria-checked=true] i{background:#316252}.ds-auto[aria-checked=true] i:before{transform:translateX(22px)}.ds-preview .ds-auto:is(:hover,:active){background:#9a651521}@media(prefers-reduced-motion:reduce){.ds-auto i:before{transition:none}}"
+    },
+    {
+      "name": "Destination",
+      "kind": "nav",
+      "refersTo": "destination",
+      "description": "Navigate between sections.",
+      "html": "<div class=\"ds-preview\"><nav><button class=\"ds-link\">Education<svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14m-7-7 7 7-7 7\"/></svg></button></nav></div>",
+      "css": ".ds-preview{background:#222820;padding:20px;color:#fff5df;font-family:\"Rethink Sans Variable\",sans-serif}.ds-preview button{display:flex;align-items:center;justify-content:center;color:inherit;font:inherit;cursor:pointer;border:0;background:none;padding:0}.ds-preview button:focus-visible{outline:3px solid #fca947;outline-offset:3px;border-radius:8px}.ds-preview .ds-link{justify-content:space-between;width:100%;border-top:1px solid #fff4dc30;padding:15px 0;font-size:18px}.ds-preview .ds-link:is(:hover,:active){color:#fac67d}"
+    },
+    {
+      "name": "Close",
+      "kind": "button",
+      "refersTo": "close",
+      "description": "Dismiss the dialog.",
+      "html": "<div class=\"ds-preview\"><button aria-label=\"Close\" class=\"ds-close\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18M6 6l12 12\"/></svg></button></div>",
+      "css": ".ds-preview{background:#222820;padding:20px;color:#fff5df;font-family:\"Rethink Sans Variable\",sans-serif}.ds-preview button{display:flex;align-items:center;justify-content:center;color:inherit;font:inherit;cursor:pointer;border:0;background:none;padding:0}.ds-preview button:focus-visible{outline:3px solid #fca947;outline-offset:3px;border-radius:8px}.ds-preview .ds-close{width:44px;height:44px;border-radius:50%}.ds-preview .ds-close:is(:hover,:active){background:#ffffff1f}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Miniature Studio",
+    "overview": "The cutaway office occupies the center of the screen. Pale oak shelves and warm plaster frame the desk, lamps pick out the brass hardware, and the round window opens onto a changing valley.\n\nThe controls borrow those materials. A cream instrument panel sits below the room. The developer walks between the furniture and collects three stars to turn on the string lights. Opening a section brings a dark enamel panel forward.",
+    "keyCharacteristics": [
+      "A single room with a circular view of the valley",
+      "Gold stars and a single interaction hint",
+      "Warm brass edges around cream and dark enamel surfaces"
+    ],
+    "rules": [
+      {
+        "name": "The Brass Rim Rule",
+        "body": "Give the station a pale inner highlight, a bronze lower edge and a soft cast shadow so its thickness reads against the floor.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do allow direct access to the portfolio via the menu at any time.",
+      "Do keep the station below the scene and stack its icons above their text in portrait."
+    ],
+    "donts": [
+      "Don't replace playable geometry with pre-rendered imagery.",
+      "Don't rely on color alone to show whether Auto is enabled."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "f3ee9446408bfa2a4c867d66ae4afdf680927ceed1580757b6dfb460ff4873fe"
+  }
+}

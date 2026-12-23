@@ -1,0 +1,337 @@
+.computer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  color: #eef1f9;
+  font:
+    500 13px/1.4 "Rethink Sans Variable",
+    sans-serif;
+  --bar: #242836;
+  --accent: #ffc687;
+}
+.deskBar,
+.deskHelp {
+  position: absolute;
+  z-index: 5;
+}
+.deskBar {
+  top: 18px;
+  inset-inline: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.deskBar button {
+  padding: 0 16px;
+  min-height: 42px;
+  font-size: 15px;
+  gap: 9px;
+  border-radius: 22px;
+  color: #fff6df;
+  background: #221a16eb;
+  border: 1px solid #ffe8c455;
+}
+.deskBar button:hover {
+  background: #503723;
+}
+.deskHelp {
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #ffead0;
+  background: #271c16e8;
+  padding: 10px 18px;
+  border-radius: 22px;
+  font-size: 14px;
+}
+.glass {
+  position: absolute;
+  top: var(--glass-y);
+  width: calc(var(--glass-w) + 1px);
+  height: calc(var(--glass-h) + 1px);
+  transform: translate(-50%, -50%);
+  background: #161922;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: 2px;
+  isolation: isolate;
+}
+.leftDisplay {
+  left: calc(50% - var(--glass-offset));
+}
+.rightDisplay {
+  left: calc(50% + var(--glass-offset));
+}
+.computer svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.osBar,
+.programBar,
+.editorActions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.osBar {
+  background: var(--bar);
+  height: 31px;
+  gap: 9px;
+  padding: 0 12px;
+}
+.osBar svg {
+  color: var(--accent);
+}
+.osBar span {
+  color: #b8bfd1;
+}
+.osBar time,
+.osBar i,
+.mini {
+  margin-left: auto;
+}
+.osBar i {
+  background: #80ddaf;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.windowBody {
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  background: #171a23;
+}
+.appRail {
+  width: 54px;
+  flex-shrink: 0;
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+}
+.appRail button {
+  flex-direction: column;
+  gap: 3px;
+  width: 46px;
+  height: 48px;
+  color: #c0c5d2;
+  border-radius: 7px;
+}
+.appRail svg {
+  width: 21px;
+  height: 21px;
+}
+.appRail button[aria-pressed="true"] {
+  background: #413836;
+  color: var(--accent);
+}
+.program:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  background: #282c34;
+}
+.programBar {
+  height: 34px;
+  background: #1d202b;
+}
+.programBar button {
+  height: 100%;
+  padding: 0 13px;
+  color: #bdc8d7;
+}
+.programBar b {
+  padding-left: 14px;
+}
+.programBar button[aria-pressed="true"] {
+  box-shadow: inset 0 2px var(--accent);
+  color: #fff;
+  background: #282c34;
+}
+.editorActions {
+  height: 31px;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 8px;
+  background: #242836;
+}
+.editorActions span {
+  margin-right: auto;
+  padding-left: 5px;
+  color: #b0dfc6;
+}
+.editorActions button {
+  gap: 5px;
+  padding: 4px 9px;
+}
+.editorActions svg {
+  width: 14px;
+  height: 14px;
+}
+.computer .glass button:hover {
+  background: #ffffff21;
+}
+.computer .glass button:focus-visible {
+  outline-offset: -3px;
+}
+.filePane,
+.editorMount,
+.cm-editor {
+  height: 100%;
+  min-height: 0;
+}
+.filePane {
+  flex: 1;
+  overflow: hidden;
+}
+.editorMount .cm-scroller {
+  overflow: auto;
+  font:
+    clamp(13px, 1.05vw, 18px)/1.6 Consolas,
+    monospace;
+  scrollbar-color: #5a6172 transparent;
+  scrollbar-width: thin;
+}
+.editorMount .cm-content {
+  padding: 9px 0;
+}
+.editorMount .cm-focused {
+  outline: none;
+}
+.editorMount .cm-selectionBackground {
+  background: #415166 !important;
+}
+/* Keep the browser from occluding the WebGL canvas below the iframe. */
+.rightDisplay iframe {
+  opacity: 0.996;
+  width: 100%;
+  flex: 1;
+  border: none;
+  background: white;
+  min-height: 0;
+}
+.folders {
+  display: flex;
+  gap: 10px;
+  padding: 15px;
+}
+.folders button {
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+}
+.folders svg {
+  width: 32px;
+  height: 32px;
+  color: #feb76b;
+}
+.wallpaper {
+  flex: 1;
+  background:
+    radial-gradient(ellipse at bottom left, #ab6347, transparent 80%), #261e2b;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+}
+.wallpaper span {
+  font-size: 24px;
+}
+.wallpaper button {
+  gap: 6px;
+  padding: 9px;
+  background: #18141b55;
+  border-radius: 8px;
+}
+.expanded {
+  background: #15141bef;
+  backdrop-filter: blur(12px);
+}
+.expanded .glass {
+  top: 51%;
+  width: calc(50% - 20px);
+  height: calc(100% - 150px);
+  border-radius: 12px;
+  border: 1px solid #ffffff24;
+}
+.expanded .leftDisplay {
+  left: 25.2%;
+}
+.expanded .rightDisplay {
+  left: 74.8%;
+}
+.expanded .deskHelp {
+  bottom: 12px;
+}
+.viewSwitch {
+  display: none;
+}
+@media (max-width: 999px), (max-height: 539px) {
+  .computer {
+    background: #1d1918db;
+    backdrop-filter: blur(9px);
+  }
+  .computer .glass {
+    left: 10px;
+    right: 10px;
+    top: 64px;
+    bottom: 10px;
+    width: auto;
+    height: auto;
+    transform: none;
+    border-radius: 12px;
+  }
+  .deskHelp,
+  .deskBar .expand,
+  .computer:not(.previewing) .rightDisplay,
+  .previewing .leftDisplay {
+    display: none;
+  }
+  .deskBar {
+    top: 10px;
+    inset-inline: 10px;
+  }
+  .deskBar button {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .viewSwitch {
+    display: flex;
+    gap: 3px;
+  }
+  .viewSwitch button[aria-pressed="true"] {
+    background: #ffda9e;
+    color: #292016;
+  }
+  .editorMount .cm-scroller {
+    font-size: 14px;
+  }
+  .appRail {
+    width: 44px;
+  }
+  .appRail button {
+    width: 42px;
+  }
+  .programBar button,
+  .editorActions button {
+    padding-inline: 7px;
+  }
+  .editorActions {
+    font-size: 12px;
+    gap: 2px;
+    height: 39px;
+  }
+  .osBar {
+    font-size: 12px;
+  }
+  .editorActions svg {
+    display: none;
+  }
+}
