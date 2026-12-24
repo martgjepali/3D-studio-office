@@ -165,6 +165,10 @@ The window and control buttons are round. The station moves from a 50px radius i
 
 Buttons use a 3px focus outline with 3px clearance. Reduced motion limits idle motion, freezes weather particles and suppresses the star burst.
 
+### Loading screen
+
+The round brass window from outside, on the page background of the hour. The sun rises and the brass rim fills with real download progress, under "Opening the studio" and a percentage. When the first frame is drawn, the view clears and the window grows past the edges of the screen. The name and Menu stay usable throughout, the other controls arrive with the room, and a failed load offers "Try again". Reduced motion cuts straight to the room.
+
 ## Do's and Don'ts
 
 ### Do:

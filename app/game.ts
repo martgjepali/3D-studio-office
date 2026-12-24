@@ -12,17 +12,33 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-export async function loadModels() {
+// Sizes on disk in KB. Compressed responses don't say how long they will be.
+const files = {
+  "/studio.glb": 131,
+  "/avatar.glb": 435,
+  "/interior.glb": 479,
+  "/sneaker.glb": 67,
+  "/chair.glb": 190,
+};
+
+export async function loadModels(progress: (done: number) => void) {
   const draco = new DRACOLoader().setDecoderPath("/draco/");
   const loader = new GLTFLoader().setDRACOLoader(draco);
+  const parts = new Map<string, number>();
+  const total = Object.values(files).reduce((a, b) => a + b);
   const [{ scene }, ...extras] = await Promise.all(
-    [
-      "/studio.glb",
-      "/avatar.glb",
-      "/interior.glb",
-      "/sneaker.glb",
-      "/chair.glb",
-    ].map((url) => loader.loadAsync(url)),
+    Object.entries(files).map(async ([url, size]) => {
+      const update = (part: number) => {
+        parts.set(url, Math.min(1, part) * size);
+        progress([...parts.values()].reduce((a, b) => a + b) / total);
+      };
+      // The last tenth is unpacking it.
+      const model = await loader.loadAsync(url, ({ loaded }) =>
+        update(Math.min(0.9, loaded / 1000 / size)),
+      );
+      update(1);
+      return model;
+    }),
   );
   for (const extra of extras) scene.add(...extra.scene.children);
   draco.dispose();

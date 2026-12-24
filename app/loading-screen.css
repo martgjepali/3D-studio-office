@@ -1,0 +1,168 @@
+/* How far the visitor has come through the window. */
+@property --through {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+.loader {
+  --window: min(clamp(190px, 34vmin, 460px), 46dvh);
+  --middle: 44%;
+  --through: 1;
+  position: absolute;
+  inset: 0;
+  /* Above the room, below the name and the menu. */
+  z-index: 1;
+  overflow: hidden;
+  color: #382b28;
+}
+.loaderWall {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 52% 66%,
+    #fff9f3,
+    #e6dbd6 68%,
+    #cec0bb
+  );
+}
+.loaderWall::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 60%, #414263, #11182b 81%);
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+main[data-time="3"] {
+  & .loaderWall::after {
+    opacity: 1;
+  }
+  & .loader {
+    color: #fffaf1;
+  }
+}
+.loaderWindow {
+  position: absolute;
+  top: var(--middle);
+  left: 50%;
+  width: var(--window);
+  height: var(--window);
+  margin: calc(var(--window) / -2);
+  overflow: visible;
+  transform: scale(var(--through));
+}
+.loaderRing {
+  fill: none;
+  stroke-width: 11;
+}
+.loaderFill {
+  /* A little over, so the ends meet. */
+  stroke-dasharray: 1.01 1.01;
+  stroke-dashoffset: calc(1.01 * (1 - var(--loaded)));
+  transform: rotate(-90deg);
+  transform-origin: 100px 100px;
+}
+.loaderLight {
+  opacity: var(--loaded);
+}
+.loaderShade {
+  opacity: calc(0.42 * (1 - var(--loaded)));
+}
+.loaderSun {
+  fill: #fff0c4;
+  transform: translateY(calc((1 - var(--loaded)) * 72px));
+}
+:is(.loaderFill, .loaderLight, .loaderShade, .loaderSun) {
+  transition:
+    stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.loaderCaption {
+  position: absolute;
+  top: calc(var(--middle) + var(--window) / 2 + 28px);
+  inset-inline: 24px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+  & p {
+    margin: 0;
+  }
+  & .loaderPercent {
+    margin-top: 2px;
+    font-size: 16px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  & .loaderHelp {
+    max-width: 34ch;
+    margin: 6px auto 18px;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.45;
+    text-wrap: balance;
+  }
+  & button {
+    gap: 9px;
+    min-height: 46px;
+    margin-inline: auto;
+    padding: 0 22px;
+    color: #fff6e4;
+    background: #316252;
+    border-radius: 50px;
+    font-size: 16px;
+  }
+  & button:hover {
+    background: #28503f;
+  }
+}
+
+/* In through the glass */
+.loader[data-phase="opening"] {
+  pointer-events: none;
+  animation: comeIn 1.15s cubic-bezier(0.6, 0, 0.2, 1) forwards;
+  & .loaderWall {
+    mask-image: radial-gradient(
+      circle at 50% var(--middle),
+      #0000 calc(var(--window) * 0.45 * var(--through)),
+      #000 calc(var(--window) * 0.45 * var(--through) + 1px)
+    );
+  }
+  & .loaderView {
+    animation: clearAway 0.38s ease-out forwards;
+  }
+  & .loaderCaption {
+    animation: clearAway 0.2s ease-out forwards;
+  }
+}
+@keyframes comeIn {
+  to {
+    --through: 12;
+  }
+}
+@keyframes clearAway {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The controls arrive with the room. */
+main > :is(.tools, .station, .instructions, .spot) {
+  transition:
+    opacity 0.45s 0.7s,
+    visibility 0s 0.7s;
+}
+main:is([data-phase="loading"], [data-phase="settling"], [data-phase="failed"])
+  > :is(.tools, .station, .instructions, .spot) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (max-height: 580px) and (orientation: landscape) {
+  .loader {
+    --middle: 38%;
+  }
+  .loaderCaption {
+    top: calc(var(--middle) + var(--window) / 2 + 16px);
+  }
+}

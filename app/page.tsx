@@ -3,6 +3,7 @@
 import { useConditions } from "./use-conditions";
 import { describeWeather } from "./conditions";
 import { MusicPlayer, type MusicControls } from "./music-player";
+import { LoadingScreen, type Phase } from "./loading-screen";
 import { CvLinks, Projects } from "./projects";
 import dynamic from "next/dynamic";
 import type { start, DeskState, Fireside } from "./game";
@@ -100,12 +101,18 @@ export default function Home() {
   });
   const [modal, setModal] = useState(false);
   const [hint, setHint] = useState("");
-  const [status, setStatus] = useState("Building the studio…");
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [progress, setProgress] = useState(0);
   useEffect(() => {
     let cancelled = false;
     import("./game")
       .then(async ({ start, loadModels }) => {
-        const models = await loadModels();
+        // Fetching this code was the first part.
+        const report = (done: number) => {
+          if (!cancelled) setProgress((p) => Math.max(p, 0.12 + done * 0.83));
+        };
+        report(0);
+        const models = await loadModels(report);
         if (cancelled || !canvas.current) return;
         game.current = start(canvas.current, models, {
           open,
@@ -114,12 +121,11 @@ export default function Home() {
           hint: setHint,
           fireside: setFireside,
         });
-        setStatus("");
+        setPhase("settling");
       })
       .catch((error) => {
         console.error(error);
-        if (!cancelled)
-          setStatus("3D unavailable. Use Menu to explore my portfolio.");
+        if (!cancelled) setPhase("failed");
       });
     return () => {
       cancelled = true;
@@ -129,11 +135,31 @@ export default function Home() {
   }, []);
   useEffect(() => {
     game.current?.set(settings, modal);
-  }, [settings, modal, status]);
+  }, [settings, modal, phase]);
+  useEffect(() => {
+    if (phase !== "opening") return;
+    // Without motion there is no animation to end.
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = setTimeout(() => setPhase("open"), calm ? 0 : 2500);
+    return () => clearTimeout(timer);
+  }, [phase]);
+  useEffect(() => {
+    if (phase !== "settling") return;
+    // The first frame is slow to draw. Open up once it is on screen.
+    let frame = requestAnimationFrame(() => {
+      setProgress(1);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => setPhase("opening"));
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [phase]);
 
   return (
     <main
       data-desk={desk}
+      data-phase={phase}
+      aria-busy={phase === "loading" || phase === "settling"}
       data-time={time}
       data-weather={weather}
       data-season={season}
@@ -157,10 +183,12 @@ export default function Home() {
           Back to studio
         </button>
       )}
-      {status && (
-        <p className="status" role="status">
-          {status}
-        </p>
+      {phase !== "open" && (
+        <LoadingScreen
+          phase={phase}
+          progress={progress}
+          opened={() => setPhase("open")}
+        />
       )}
       <header>
         <div>
@@ -475,7 +503,7 @@ export default function Home() {
             </>
           )}
           <nav aria-label="Explore the studio">
-            {panel === "Menu" && !status && (
+            {panel === "Menu" && phase === "open" && (
               <button
                 onClick={() => {
                   dialog.current?.close();
