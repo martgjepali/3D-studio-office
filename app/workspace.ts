@@ -11,9 +11,9 @@ export const samples = {
     <p class="lead">I’m a senior software developer
     in Tirana, Albania.</p>
     <p>For 5+ years I’ve built web apps and the services
-    behind them in Python and JavaScript. I studied
-    Business Informatics and Artificial Intelligence,
-    and I make 3D worlds for the browser.</p>
+    behind them in Python, Java and JavaScript. I
+    studied Business Informatics and Artificial
+    Intelligence, and I make 3D worlds for the browser.</p>
   </div>
 </main>`,
   "style.css": `@font-face {
@@ -237,9 +237,9 @@ export function monitor(right: boolean) {
         ctx.font = '500 23px "National Park"';
         [
           "For 5+ years I’ve built web apps and",
-          "the services behind them in Python",
-          "and JavaScript, and 3D worlds for",
-          "the browser.",
+          "the services behind them in Python,",
+          "Java and JavaScript, and 3D worlds",
+          "for the browser.",
         ].forEach((line, i) => ctx.fillText(line, 450, 506 + i * 31));
         ctx.restore();
         texture.needsUpdate = true;

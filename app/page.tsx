@@ -484,7 +484,7 @@ export default function Home() {
               <p>
                 I’m a software developer with over five years of experience
                 building web applications and services. I work across the stack,
-                mostly with Python and JavaScript.
+                mostly with Python, Java and JavaScript.
               </p>
               <p>
                 My background in business informatics shapes how I approach

@@ -58,7 +58,7 @@ export function Projects() {
     <section className="projects" aria-label="Live projects">
       <div className="projectHeading">
         <strong>Mart Gjepali</strong>
-        <span>Senior software developer · Python & JavaScript</span>
+        <span>Senior software developer · Python, Java & JavaScript</span>
         <CvLinks />
       </div>
       <div className="projectTitle">

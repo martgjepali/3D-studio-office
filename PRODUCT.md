@@ -16,7 +16,7 @@ Mart Gjepali's personal portfolio introduces his work as a software developer th
 
 ## Positioning
 
-Mart has 5+ years of software development experience specializing in the Python and JavaScript ecosystems. He designs and builds performant web applications and services, combining backend and frontend engineering with business-driven problem solving.
+Mart has 5+ years of software development experience specializing in the Python, Java and JavaScript ecosystems. He designs and builds performant web applications and services, combining backend and frontend engineering with business-driven problem solving.
 
 He holds a bachelor's degree in Business Informatics and a master's degree in Artificial Intelligence. He also has experience exploring 3D web graphics with Three.js and WebGL and early-stage machine learning.
 
@@ -34,7 +34,7 @@ Mart supplied the professional summary, education details and three miniature of
 
 ## Product Principles
 
-- Make Mart's Python and JavaScript experience clear across both frontend and backend work.
+- Make Mart's Python, Java and JavaScript experience clear across both frontend and backend work.
 - Connect engineering decisions to the business problems they address when presenting work.
 - Describe 3D graphics and machine learning experience at the level Mart has confirmed.
 - Keep the MVP usable while the résumé and links are pending.
