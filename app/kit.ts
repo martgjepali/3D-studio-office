@@ -32,6 +32,14 @@ export function workshop() {
     g.position.set(x, y, z);
     return g;
   }
+  function finish(color: string) {
+    if (!materials.has(color))
+      materials.set(
+        color,
+        finishMaterial(color, color === brass, sunlight, shelfGlow),
+      );
+    return materials.get(color)!;
+  }
   function mesh(
     parent: T.Object3D,
     geometry: T.BufferGeometry,
@@ -40,15 +48,10 @@ export function workshop() {
     y: number,
     z: number,
   ) {
-    if (typeof paint === "string") {
-      if (!materials.has(paint))
-        materials.set(
-          paint,
-          finishMaterial(paint, paint === brass, sunlight, shelfGlow),
-        );
-      paint = materials.get(paint)!;
-    }
-    const m = new T.Mesh(geometry, paint);
+    const m = new T.Mesh(
+      geometry,
+      typeof paint === "string" ? finish(paint) : paint,
+    );
     m.position.set(x, y, z);
     m.castShadow = m.receiveShadow = true;
     parent.add(m);
@@ -121,6 +124,66 @@ export function workshop() {
   ) {
     return mesh(p, new T.TorusGeometry(r, t, 10, 64), c, x, y, z);
   }
+  // Skin smooth oval cross-sections into one surface, for clothing and limbs.
+  function loft(
+    p: T.Object3D,
+    c: Paint,
+    rows: [number, number, number, number?][],
+  ) {
+    const around = 40,
+      up = (rows.length - 1) * 4;
+    // Shape each row as a point so all four measures share one smooth curve.
+    const at = (t: number, n: number) => {
+      const i = Math.min(rows.length - 2, Math.floor(t)),
+        f = t - i;
+      const v = (j: number) =>
+        rows[T.MathUtils.clamp(j, 0, rows.length - 1)][n] ?? 0;
+      const a = (v(i + 1) - v(i - 1)) / 2,
+        b = (v(i + 2) - v(i)) / 2;
+      return T.MathUtils.lerp(v(i), v(i + 1), f * f * (3 - 2 * f)) +
+        f * (1 - f) * (a * (1 - f) - b * f);
+    };
+    const points: number[] = [],
+      uvs: number[] = [],
+      faces: number[] = [];
+    for (let j = 0; j <= up; j++) {
+      const t = j / 4;
+      for (let i = 0; i <= around; i++) {
+        const angle = (i / around) * pi * 2,
+          sx = Math.sin(angle),
+          cz = Math.cos(angle);
+        // Slightly squarer than an ellipse, like a chest.
+        const square = (Math.abs(sx) ** 2.4 + Math.abs(cz) ** 2.4) ** (-1 / 2.4);
+        points.push(
+          sx * square * at(t, 1),
+          at(t, 0),
+          cz * square * at(t, 2) + at(t, 3),
+        );
+        uvs.push(i / around, j / up);
+        if (i === around || j === up) continue;
+        const k = j * (around + 1) + i;
+        faces.push(k, k + 1, k + around + 1, k + 1, k + around + 2, k + around + 1);
+      }
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+    geometry.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
+    geometry.setIndex(faces);
+    geometry.computeVertexNormals();
+    // Match normals where the surface closes on itself.
+    const normal = geometry.getAttribute("normal");
+    const sum = new T.Vector3(),
+      other = new T.Vector3();
+    for (let j = 0; j <= up; j++) {
+      const a = j * (around + 1),
+        b = a + around;
+      sum.fromBufferAttribute(normal, a);
+      sum.add(other.fromBufferAttribute(normal, b)).normalize();
+      normal.setXYZ(a, sum.x, sum.y, sum.z);
+      normal.setXYZ(b, sum.x, sum.y, sum.z);
+    }
+    return mesh(p, geometry, c, 0, 0, 0);
+  }
   function rod(p: T.Object3D, c: Paint, a: number[], b: number[], r: number) {
     const start = new T.Vector3().fromArray(a),
       end = new T.Vector3().fromArray(b),
@@ -191,11 +254,13 @@ export function workshop() {
     sunlight,
     shelfGlow,
     group,
+    finish,
     mesh,
     box,
     ball,
     cyl,
     ring,
+    loft,
     rod,
     shade,
     batch,

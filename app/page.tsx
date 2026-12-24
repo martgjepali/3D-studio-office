@@ -5,7 +5,7 @@ import { describeWeather } from "./conditions";
 import { MusicPlayer, type MusicControls } from "./music-player";
 import { CvLinks, Projects } from "./projects";
 import dynamic from "next/dynamic";
-import type { start, DeskState } from "./game";
+import type { start, DeskState, Fireside } from "./game";
 import { useEffect, useRef, useState } from "react";
 import {
   Plus,
@@ -27,12 +27,35 @@ import {
   Flower2,
   TreePine,
   Trees,
+  BookOpen,
+  Coffee,
+  LogOut,
 } from "lucide-react";
 
 const Computer = dynamic(() => import("./computer"), {
   ssr: false,
   loading: () => <span className="status">Starting Mart OS…</span>,
 });
+// Lucide has no tobacco pipe.
+function Pipe({ size = 24, strokeWidth = 2 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 11h8v3.5l10-6.5" />
+      <path d="M3 11v5a4 4 0 0 0 4 4h1.500c2 0 3.2-1 4.3-2.200L21 8" />
+      <path d="M7 8c-1.5-1.5 1.5-2.5 0-4.5" />
+    </svg>
+  );
+}
 const sections = ["Work", "Education", "About"] as const;
 const controls = [
   {
@@ -68,6 +91,13 @@ export default function Home() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const game = useRef<ReturnType<typeof start> | null>(null);
   const [desk, setDesk] = useState<DeskState>("off");
+  const [fireside, setFireside] = useState<Fireside>({
+    seated: false,
+    lit: true,
+    wood: true,
+    low: false,
+    using: null,
+  });
   const [modal, setModal] = useState(false);
   const [hint, setHint] = useState("");
   const [status, setStatus] = useState("Building the studio…");
@@ -82,6 +112,7 @@ export default function Home() {
           computer: setDesk,
           music: () => music.current?.toggle(),
           hint: setHint,
+          fireside: setFireside,
         });
         setStatus("");
       })
@@ -155,18 +186,58 @@ export default function Home() {
           Menu <i />
         </button>
       </header>
-      {["Work", "Education", "About", "Pet cat", "Headphones", "Toss ball"].map(
-        (name) => (
-          <button
-            key={name}
-            hidden
-            className="spot"
-            data-point={name}
-            onClick={() => game.current?.interact(name)}
-          >
-            <span>{name === "Work" ? "Computer" : name}</span>
+      {[
+        ["Work", "Computer"],
+        ["Education"],
+        ["About"],
+        ["Pet cat"],
+        ["Headphones"],
+        ["Toss ball"],
+        ["Armchair", "Sit by the fire"],
+        [
+          "Fireplace",
+          fireside.lit
+            ? "Put out the fire"
+            : fireside.wood
+              ? "Light the fire"
+              : "Bring wood for the fire",
+        ],
+        ["Firewood", "Add a log"],
+      ].map(([name, label = name]) => (
+        <button
+          key={name}
+          hidden
+          className="spot"
+          data-point={name}
+          data-calling={(name === "Firewood" && fireside.low) || undefined}
+          onClick={() => game.current?.interact(name)}
+        >
+          <span>{label}</span>
+        </button>
+      ))}
+      {fireside.seated && desk === "off" && (
+        <div className="fireside" role="group" aria-label="By the fire">
+          {(
+            [
+              ["pipe", "Pipe", Pipe],
+              ["book", "Book", BookOpen],
+              ["coffee", "Coffee", Coffee],
+            ] as const
+          ).map(([name, label, Icon]) => (
+            <button
+              key={name}
+              aria-pressed={fireside.using === name}
+              onClick={() => game.current?.interact(name)}
+            >
+              <Icon size={19} strokeWidth={1.9} />
+              {label}
+            </button>
+          ))}
+          <button onClick={() => game.current?.interact("Armchair")}>
+            <LogOut size={19} strokeWidth={1.9} />
+            Stand up
           </button>
-        ),
+        </div>
       )}
       <div className="tools">
         <button onClick={() => game.current?.zoomBy(1.15)} aria-label="Zoom in">
@@ -351,6 +422,31 @@ export default function Home() {
                 pause music. Tap the ball to toss it while the cat is awake. Tap
                 her to pet her, even when she’s sleeping. Press E near an object
                 to interact.
+              </p>
+              <p>
+                Sit in the armchair by the fire to smoke the pipe, read the book
+                or drink the coffee. The fire burns lower as its logs run out,
+                then dies. Click the firewood to add a log and bring it back, or
+                the fireplace to light it or put it out.
+              </p>
+              <p className="credit">
+                Desk chair based on{" "}
+                <a
+                  href="https://sketchfab.com/3d-models/gaming-chair-601afdea98f14c488ee0be0ffb4b92dd"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Gaming chair
+                </a>{" "}
+                by snjvsngh_negi, simplified, under{" "}
+                <a
+                  href="https://creativecommons.org/licenses/by/4.0/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  CC BY 4.0
+                </a>
+                .
               </p>
             </>
           )}

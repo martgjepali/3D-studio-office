@@ -27,14 +27,7 @@ export function finishMaterial(
     "#105155",
     "#343551",
   ].includes(color);
-  const plaster = [
-    "#fff6ef",
-    "#a7634c",
-    "#b9775f",
-    "#a86c56",
-    "#935947",
-    "#ba7a61",
-  ].includes(color);
+  const plaster = color === "#fff6ef";
   const surface = new T.MeshPhongMaterial({
     color,
     shininess: brass ? 54 : cloth ? 6 : wood ? 22 : 16,

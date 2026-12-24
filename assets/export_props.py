@@ -8,7 +8,7 @@ output = Path(bpy.data.filepath).resolve().parents[1] / "public" / "studio.glb"
 if "--" in sys.argv:
     output = Path(sys.argv[sys.argv.index("--") + 1]).resolve()
 
-props = [bpy.data.objects[name] for name in ("Chair", "Quiff", "TaskLight", "Botanical", "Maple")]
+props = [bpy.data.objects[name] for name in ("Botanical", "Maple")]
 transforms = [prop.matrix_world.copy() for prop in props]
 selection = list(bpy.context.selected_objects)
 
@@ -27,6 +27,7 @@ try:
         use_selection=True,
         export_texcoords=False,
         export_animations=False,
+        export_draco_mesh_compression_enable=True,
     )
 finally:
     bpy.ops.object.select_all(action="DESELECT")

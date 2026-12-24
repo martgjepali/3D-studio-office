@@ -4,12 +4,28 @@ import * as T from "three";
 import { workshop, pi } from "./kit";
 import { buildRoom } from "./room";
 import { developer, kitten } from "./actors";
+import { type Comfort, fireside, most } from "./fireside";
 import { atmosphere } from "./weather";
+import { byChair, open as isOpen, plan, route, settle, spots } from "./plan";
 
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 export async function loadModels() {
-  const { scene } = await new GLTFLoader().loadAsync("/studio.glb");
+  const draco = new DRACOLoader().setDecoderPath("/draco/");
+  const loader = new GLTFLoader().setDRACOLoader(draco);
+  const [{ scene }, ...extras] = await Promise.all(
+    [
+      "/studio.glb",
+      "/avatar.glb",
+      "/interior.glb",
+      "/sneaker.glb",
+      "/chair.glb",
+    ].map((url) => loader.loadAsync(url)),
+  );
+  for (const extra of extras) scene.add(...extra.scene.children);
+  draco.dispose();
   scene.traverse((o) => {
     if (o instanceof T.Mesh) {
       o.castShadow = o.receiveShadow = true;
@@ -20,7 +36,17 @@ export async function loadModels() {
 }
 
 export type DeskState = "off" | "enter" | "active" | "exit";
+export type Fireside = {
+  seated: boolean;
+  lit: boolean;
+  /** Logs are left to light. */
+  wood: boolean;
+  /** The fire is dying or has burnt out. */
+  low: boolean;
+  using: Comfort | null;
+};
 type Events = {
+  fireside: (state: Fireside) => void;
   music: () => void;
   computer: (state: DeskState) => void;
   open: (s: string) => void;
@@ -48,6 +74,10 @@ export function start(
     lastShadow = -1;
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-6, 6, 5, -5, 0.1, 90);
+  // Soft studio reflections for leather, steel and glazed ceramics.
+  const pmrem = new T.PMREMGenerator(renderer);
+  const reflections = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  pmrem.dispose();
   const pass = studioLight(renderer, camera);
   const k = workshop();
   const { lighting, stool, phones, placeHeadphones } = buildRoom(
@@ -55,8 +85,21 @@ export function start(
     k,
     models,
   );
-  const { actor, head, animate } = developer(scene, k, models),
-    cat = kitten(scene, k);
+  const mart = developer(scene, k, models),
+    cat = kitten(scene, k, models),
+    fire = fireside(scene, k, models, mart);
+  const { actor, head, body, animate } = mart;
+  // Only the Blender materials reflect. The painted finishes keep their own light.
+  const glossy = new Set<T.MeshStandardMaterial>();
+  models.traverse((o) => {
+    if (o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial)
+      glossy.add(o.material);
+  });
+  scene.traverse((o) => {
+    if (o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial)
+      glossy.add(o.material);
+  });
+  for (const m of glossy) m.envMap = reflections.texture;
   const particles = atmosphere(scene, k);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const player = actor.position;
@@ -86,14 +129,18 @@ export function start(
       Math.sin(elevation),
       Math.cos(yaw) * Math.cos(elevation),
     );
-    target.set(-3.414 * blend, 1.83 + 0.099 * blend, 0.49 * blend);
+    target.set(
+      T.MathUtils.lerp(plan.x, -3.414, blend),
+      1.83 + 0.099 * blend,
+      T.MathUtils.lerp(plan.z, 0.49, blend),
+    );
     camera.position.copy(target).addScaledVector(offset, 26);
     camera.lookAt(target);
     // Fit the actual open corner, rather than reserving space for two missing walls.
     camera.updateMatrixWorld();
     const bounds = new T.Box3();
-    for (const x of [-4.28, 4.28])
-      for (const z of [-3.52, 3.52]) {
+    for (const x of [plan.left, plan.right])
+      for (const z of [plan.back, plan.front]) {
         for (const y of [-0.44, x > 0 && z > 0 ? 0 : 4.94])
           bounds.expandByPoint(
             new T.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse),
@@ -168,6 +215,9 @@ export function start(
     last = 0,
     petTime = -1,
     lookUntil = 0,
+    noticeUntil = 0,
+    crouch = 0,
+    sit = 0,
     lastMove = 0;
   let paused = false,
     typing = false,
@@ -176,10 +226,94 @@ export function start(
     hover = "",
     previousHint = "";
   const keys = new Set<string>();
+  const things: Record<string, string> = {
+    pipe: "Smoke the pipe",
+    book: "Read the book",
+    coffee: "Drink the coffee",
+  };
   const focus = new T.Vector3();
   let destination: T.Vector3 | null = null;
+  // Turns still ahead once the current destination is reached.
+  let path: T.Vector3[] = [];
+  function go(to: T.Vector3) {
+    path = route(player, to);
+    destination = path.shift() ?? null;
+  }
+  // A job is a walk to a place, then an action halfway through a pose.
+  type Job = {
+    to: T.Vector3;
+    yaw: number;
+    time: number;
+    crouch?: boolean;
+    at?: T.Vector3;
+    act: () => void;
+  };
+  let jobs: Job[] = [],
+    jobTime = -1,
+    seated = false;
+  function begin(list: Job[]) {
+    cancel();
+    jobs = list;
+    go(jobs[0].to);
+  }
+  function cancel() {
+    jobs = [];
+    jobTime = petTime = -1;
+    path = [];
+    destination = null;
+    seated = false;
+    fire.pick(null);
+    fire.carry(false);
+  }
+  const seat = byChair(0, 0.1),
+    // The leg rest is ahead, so he sits down from the open corner beside it.
+    front = byChair(0.75, 0.75),
+    enter = spots.chair.yaw - 0.86;
+  const hearthSide = new T.Vector3(spots.fireplace.x + 0.12, 0, -1.72),
+    rackSide = new T.Vector3(2.3, 0, -1.55);
+  const flame = new T.Vector3(spots.fireplace.x, 0.42, -2.36),
+    stack = new T.Vector3(spots.rack.x, 0.5, -2.12);
+  const fetch = (): Job[] => [
+    {
+      to: rackSide,
+      yaw: pi,
+      time: 1.3,
+      crouch: true,
+      at: stack,
+      act: () => fire.carry(true),
+    },
+    {
+      to: hearthSide,
+      yaw: pi,
+      time: 1.4,
+      crouch: true,
+      act: () => fire.addLog(),
+    },
+  ];
+  function tendFire() {
+    const wasLit = fire.lit;
+    const strike: Job = {
+      to: hearthSide,
+      yaw: pi,
+      time: 1.7,
+      crouch: true,
+      at: flame,
+      act: () => fire.light(!wasLit),
+    };
+    // A fresh log catches by itself.
+    begin(fire.logs ? [strike] : fetch());
+  }
   const catHead = new T.Vector3(),
+    lead = new T.Vector3(),
+    reachFrom = new T.Vector3(),
     handTarget = new T.Vector3();
+  let shown: Fireside = {
+    seated: false,
+    lit: true,
+    wood: true,
+    low: false,
+    using: null,
+  };
   function approachCat() {
     const p = cat.cat.position;
     cat.head.getWorldPosition(catHead);
@@ -188,21 +322,9 @@ export function start(
     const spot = new T.Vector3();
     for (let i = 0; i < 32; i++) {
       const angle = (i * pi) / 16;
-      const x = catHead.x + 0.71 * Math.sin(angle),
-        z = catHead.z + 0.71 * Math.cos(angle);
-      if (
-        x < -1.46 ||
-        x > 3.68 ||
-        z < -2.07 ||
-        z > 3.05 ||
-        (x > 2.22 && z < -0.7)
-      )
-        continue;
-      if (
-        Math.hypot(x - 2.84, z - 1.87) < 0.87 ||
-        Math.hypot(x - p.x, z - p.z) < 0.74
-      )
-        continue;
+      const x = catHead.x + 0.6 * Math.sin(angle),
+        z = catHead.z + 0.6 * Math.cos(angle);
+      if (!isOpen(x, z) || Math.hypot(x - p.x, z - p.z) < 0.52) continue;
       const score =
         0.55 * Math.hypot(x - player.x, z - player.z) +
         1.6 * Math.sin(angle - az) +
@@ -214,15 +336,16 @@ export function start(
     }
     if (!Number.isFinite(best)) return;
     keys.clear();
-    destination = spot;
+    cancel();
+    go(spot);
     petTime = 0;
   }
   const petPoint = {
     name: "Pet cat",
-    markerY: 1.08,
+    markerY: 0.8,
     x: 2.09,
     z: 1.72,
-    box: [2.84, 0.47, 1.87, 1.2, 1, 0.96],
+    box: [3.9, 0.3, 3.5, 0.8, 0.66, 0.7],
   };
   const points = [
     {
@@ -242,12 +365,51 @@ export function start(
     {
       name: "Education",
       markerY: 3.03,
-      x: -1.78,
-      z: -1.94,
+      x: -1.4,
+      z: -0.5,
       box: [-2.27, 2.07, -2.858, 2.5, 4.15, 0.88],
     },
     petPoint,
+    {
+      name: "Armchair",
+      markerY: 1.62,
+      ...front,
+      box: [spots.chair.x, 0.6, spots.chair.z, 1.05, 1.2, 1.05],
+    },
+    {
+      name: "Fireplace",
+      markerY: 0.62,
+      x: hearthSide.x,
+      z: hearthSide.z,
+      box: [spots.fireplace.x, 0.5, -2.55, 2.06, 1, 0.62],
+    },
+    {
+      name: "Firewood",
+      markerY: 0.84,
+      x: rackSide.x,
+      z: rackSide.z,
+      box: [spots.rack.x, 0.34, spots.rack.z, 0.6, 0.68, 0.36],
+    },
   ];
+  // Things on the fireside table, clickable once he can reach them.
+  const tabletop: [Comfort, number, number][] = [
+    ["pipe", 0.73, 0.28],
+    ["coffee", 0.7, 0.03],
+    ["book", 0.99, 0.1],
+  ];
+  // Touch screens have no E key to press.
+  const touch = matchMedia("(hover: none)");
+  const deeds: Record<string, () => string> = {
+    Armchair: () => (seated ? "Stand up" : "Sit by the fire"),
+    Fireplace: () =>
+      fire.lit
+        ? "Put out the fire"
+        : fire.logs
+          ? "Light the fire"
+          : "Bring wood for the fire",
+    Firewood: () =>
+      fire.logs < most ? "Add a log" : "The fire has plenty of wood",
+  };
   const markers = Array.from(
     host.querySelectorAll<HTMLButtonElement>(".spot"),
   ).map((button) => ({
@@ -255,10 +417,22 @@ export function start(
     name: button.dataset.point!,
     pos: new T.Vector3(),
   }));
+  // Furniture keeps its marker. Those that move make way.
+  const roams = (name: string) => Number(/About|Pet cat|Toss ball/.test(name));
+  markers.sort((a, b) => roams(a.name) - roams(b.name));
+  // Nearest first, for markers that would cover each other.
+  const nudges = [0, 1, 2, 3, 4, 5, 6].flatMap((ring) =>
+    Array.from({ length: ring ? 12 : 1 }, (_, i) => {
+      const a = (i * pi) / 6 - pi / 2;
+      return [ring * 9 * Math.cos(a), ring * 9 * Math.sin(a)];
+    }),
+  );
   function placeMarkers() {
+    // Small screens pack the room tighter.
+    const room = w < 700 || h < 500 ? 31 : 42;
     const placed: T.Vector3[] = [];
     for (const { button, name, pos } of markers) {
-      if (name === "About") pos.copy(player).y += 2.42;
+      if (name === "About") head.getWorldPosition(pos).y += 0.8;
       else if (name === "Headphones" && typing) {
         phones.getWorldPosition(pos);
       } else if (name === "Toss ball") {
@@ -280,19 +454,23 @@ export function start(
         x += Math.max(40, (0.86 * w) / (camera.right - camera.left));
       let y = ((1 - pos.y) * h) / 2;
       if (name === "Toss ball")
-        y += Math.max(25, (0.36 * h) / (camera.top - camera.bottom));
+        y += Math.max(25, (0.26 * h) / (camera.top - camera.bottom));
       // Separate hit targets when the character passes a fixed marker.
-      while (
-        placed.some((p) => Math.abs(x - p.x) < 42 && Math.abs(y - p.y) < 42)
-      )
-        y += name === "Toss ball" ? 42 : -42;
+      const free = nudges.find(([dx, dy]) =>
+        placed.every((p) => Math.hypot(x + dx - p.x, y + dy - p.y) >= room),
+      );
+      if (free) {
+        x += free[0];
+        y += free[1];
+      }
       pos.set(x, y, 0);
       button.hidden =
         x < 12 ||
         x > w - 12 ||
         y < 12 ||
         y > h - 12 ||
-        (name === "Pet cat" && heart.visible);
+        (name === "Pet cat" && heart.visible) ||
+        (seated && /Armchair|About/.test(name));
       if (!button.hidden) placed.push(pos);
       button.style.transform =
         "translate(" +
@@ -333,18 +511,25 @@ export function start(
     }
     if (time !== 3) {
       const { x, y, z } = cat.toy.position;
-      test("Toss ball", [x, y, z, 0.49, 0.5, 0.49]);
+      test("Toss ball", [x, y, z, 0.36, 0.36, 0.36]);
     }
-    test("About", [player.x, 1, player.z, 0.88, 2.13, 0.8]);
+    if (!seated) test("About", [player.x, 1.18, player.z, 0.88, 2.4, 0.8]);
+    for (const [name, right, ahead] of tabletop) {
+      const { x, z } = byChair(right, ahead);
+      test(name, [x, 0.86, z, 0.22, 0.24, 0.22]);
+    }
     return name;
   }
   function focusDesk(show: boolean) {
     if (show === entering) return;
     entering = show;
     if (show) {
-      petTime = -1;
+      cancel();
+      fire.drop();
+      sit = crouch = 0;
       typing = true;
-      player.set(-2.125, 0, 0.49);
+      velocity.setScalar(0);
+      player.set(-2.3, 0, 0.49);
       actor.rotation.y = facing = -pi / 2;
     }
     ready = false;
@@ -356,6 +541,20 @@ export function start(
     events.computer(show ? "enter" : "exit");
     if (!show) canvas.focus({ preventScroll: true });
   }
+  function sitDown() {
+    if (sit) {
+      seated = true;
+      return;
+    }
+    begin([
+      {
+        to: new T.Vector3(front.x, 0, front.z),
+        yaw: enter,
+        time: 0.35,
+        act: () => (seated = true),
+      },
+    ]);
+  }
   function interact(name: string) {
     if (!name) return;
     if (name === "Headphones") {
@@ -364,17 +563,23 @@ export function start(
     }
     if (name === "Toss ball") {
       if (time !== 3) {
-        petTime = -1;
-        destination = null;
+        cancel();
         cat.toss(player);
       }
       return;
     }
-    if (name === "Pet cat") {
-      approachCat();
+    if (name === "Pet cat") approachCat();
+    else if (name === "Fireplace") tendFire();
+    else if (name === "Firewood") {
+      if (fire.logs < most) begin(fetch());
+    } else if (name === "Armchair") {
+      if (seated) cancel();
+      else sitDown();
+    } else if (name === "pipe" || name === "book" || name === "coffee") {
+      if (!seated) sitDown();
+      fire.pick(name);
     } else {
-      petTime = -1;
-      destination = null;
+      cancel();
       if (name === "Work") {
         focusDesk(true);
         return;
@@ -386,19 +591,16 @@ export function start(
   function walkToFloor() {
     if (
       !ray.ray.intersectPlane(ground, focus) ||
-      Math.abs(focus.x) > 4.2 ||
-      Math.abs(focus.z) > 3.5
+      focus.x < plan.left ||
+      focus.x > plan.right ||
+      focus.z < plan.back ||
+      focus.z > plan.front
     )
       return;
-    petTime = -1;
-    destination = new T.Vector3(
-      clamp(focus.x, -1.46, 3.68),
-      0,
-      clamp(focus.z, -2.07, 3.05),
-    );
-    if (destination.x > 2.22 && destination.z < -0.7) destination.z = -0.7;
-    if (destination.distanceTo(cat.bed.position) < 0.82)
-      destination.set(2.09, 0, 1.72);
+    cancel();
+    const goal = new T.Vector3(focus.x, 0, focus.z);
+    settle(goal);
+    go(goal);
   }
   const abort = new AbortController();
   const opts = { signal: abort.signal };
@@ -457,7 +659,7 @@ export function start(
   canvas.addEventListener("pointercancel", () => (drag = null), opts);
   canvas.addEventListener("pointerleave", () => (hover = ""), opts);
   function zoomBy(factor: number) {
-    zoom = clamp(zoom * factor, 0.76, 1.65);
+    zoom = clamp(zoom * factor, 0.76, 2.4);
     frameCamera();
   }
   canvas.addEventListener(
@@ -504,8 +706,7 @@ export function start(
       ) {
         e.preventDefault();
         keys.add(key);
-        petTime = -1;
-        destination = null;
+        cancel();
         hover = "";
       }
       if (key === "e" && !e.repeat) interact(near);
@@ -526,7 +727,10 @@ export function start(
     },
     opts,
   );
-  const motion = new T.Vector3();
+  const motion = new T.Vector3(),
+    velocity = new T.Vector3(),
+    before = new T.Vector3();
+  let travel = 0;
   const axis = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
   function move(dt: number) {
     const x = axis("d", "arrowright") - axis("a", "arrowleft"),
@@ -538,37 +742,46 @@ export function start(
     );
     if (destination) {
       motion.subVectors(destination, player);
-      if (motion.length() < 0.111) {
-        if (petTime === 0) player.copy(destination);
-        destination = null;
-        motion.setScalar(0);
+      if (motion.length() < (path.length ? 0.16 : 0.03)) {
+        destination = path.shift() ?? null;
+        if (destination) motion.subVectors(destination, player);
+        else motion.setScalar(0);
       }
     }
-    const walking = motion.lengthSq() > 0.001;
+    // Ease into a walk, and slow down over the last step before a destination.
+    const top = 2.15;
+    const pull = destination
+      ? Math.min(top, path.length ? top : 0.25 + motion.length() * 3.4)
+      : motion.lengthSq() > 0.001
+        ? top
+        : 0;
+    motion.setLength(pull || 0);
+    if (!motion.lengthSq()) motion.setScalar(0);
+    velocity.lerp(motion, 1 - Math.exp(-dt * (pull ? 9 : 13)));
+    if (destination && velocity.length() * dt > destination.distanceTo(player))
+      velocity.setLength(destination.distanceTo(player) / dt);
+    if (!pull && velocity.lengthSq() < 0.002) velocity.setScalar(0);
+    const walking = velocity.lengthSq() > 0;
     if (walking) {
       lastMove = elapsed;
       typing = false;
-      facing = Math.atan2(motion.x, motion.z);
-      player.addScaledVector(motion.normalize(), dt * 2.64);
-      if (player.x > 2.22 && player.z < -0.7) {
-        if (destination && destination.z < -0.7) player.z = -0.7;
-        else if (Math.abs(motion.x) > Math.abs(motion.z)) player.x = 2.22;
-        else player.z = -0.7;
+      if (velocity.lengthSq() > 0.04)
+        facing = Math.atan2(velocity.x, velocity.z);
+      before.copy(player);
+      player.addScaledVector(velocity, dt);
+      const solid = settle(player);
+      // Slide around furniture that stands between Mart and his destination.
+      if (solid && destination && destination.distanceTo(player) > 0.14) {
+        const sep = focus
+          .set(player.x - solid.x, 0, player.z - solid.z)
+          .normalize();
+        const side = motion.x * sep.z - motion.z * sep.x >= 0 ? 1 : -1;
+        player.x += side * sep.z * dt * 2;
+        player.z -= side * sep.x * dt * 2;
       }
-      const sep = focus.set(player.x - 2.84, 0, player.z - 1.87);
-      if (sep.length() < 0.83) {
-        const nearCat = sep.normalize().multiplyScalar(0.83);
-        player.x = 2.84 + nearCat.x;
-        player.z = 1.87 + nearCat.z;
-        if (destination && destination.distanceTo(player) > 0.14) {
-          const side = motion.x * sep.z - motion.z * sep.x >= 0 ? 1 : -1;
-          player.x += side * sep.z * dt * 2;
-          player.z -= side * sep.x * dt * 2;
-        }
-      }
-      player.x = clamp(player.x, -1.46, 3.68);
-      player.z = clamp(player.z, -2.07, 3.05);
+      travel += before.distanceTo(player);
     }
+    if (!walking && !destination && jobs.length) facing = jobs[0].yaw;
     if (!walking && petTime >= 0)
       facing = Math.atan2(catHead.x - player.x, catHead.z - player.z) + 0.44;
     actor.rotation.y +=
@@ -576,15 +789,18 @@ export function start(
         Math.sin(facing - actor.rotation.y),
         Math.cos(facing - actor.rotation.y),
       ) *
-      (1 - Math.exp(-dt * 15));
-    cursor.visible = !!destination;
-    if (destination) cursor.position.set(destination.x, 0.08, destination.z);
-    near =
-      points.find(
-        (p) =>
-          !(typing && p.name === "Headphones") &&
-          Math.hypot(p.x - player.x, p.z - player.z) < 1.15,
-      )?.name ?? "";
+      (1 - Math.exp(-dt * 10));
+    const goal = path.at(-1) ?? destination;
+    cursor.visible = !!goal;
+    if (goal) cursor.position.set(goal.x, 0.08, goal.z);
+    near = "";
+    let gap = 1.15;
+    for (const p of points) {
+      const d = Math.hypot(p.x - player.x, p.z - player.z);
+      if (d >= gap || (typing && p.name === "Headphones")) continue;
+      gap = d;
+      near = p.name;
+    }
     return walking;
   }
   function tick(now: number) {
@@ -593,6 +809,7 @@ export function start(
     if (document.hidden) return;
     elapsed += dt;
     let walking = false;
+    travel = 0;
     if (ready && entering) return;
     if (entering || desk > 0) {
       const delta = reduced.matches ? 1 : Math.min(dt, 0.14) / 0.92;
@@ -614,8 +831,47 @@ export function start(
       }
     }
     if (!paused && !entering && !desk) {
-      const steps = Math.ceil(dt * 30);
-      for (let i = 0; i < steps; i++) walking = move(dt / steps);
+      // Put things back on the table before getting up.
+      const settling = seated || (sit > 0 && !!fire.held);
+      if (settling || sit) {
+        sit = clamp(sit + (settling ? dt : -dt) / 1.8, 0, 1);
+        const u = T.MathUtils.smootherstep(sit, 0, 0.62);
+        player.set(
+          T.MathUtils.lerp(front.x, seat.x, u),
+          0,
+          T.MathUtils.lerp(front.z, seat.z, u),
+        );
+        // Once down, he swings round to face the fire.
+        actor.rotation.y = facing = T.MathUtils.lerp(
+          enter,
+          spots.chair.yaw,
+          T.MathUtils.smootherstep(sit, 0.4, 0.8),
+        );
+        velocity.setScalar(0);
+        lastMove = elapsed;
+        near = seated ? "Armchair" : "";
+        cursor.visible = false;
+      } else {
+        const steps = Math.ceil(dt * 30);
+        for (let i = 0; i < steps; i++) walking = move(dt / steps);
+      }
+      if (jobs.length && !destination && !walking && !sit) {
+        const job = jobs[0];
+        if (jobTime < 0) jobTime = 0;
+        const before = jobTime < job.time * 0.55;
+        jobTime += dt;
+        lastMove = elapsed;
+        if (before && jobTime >= job.time * 0.55) job.act();
+        if (seated) {
+          // The chair takes over from here.
+          jobs = [];
+          jobTime = -1;
+        } else if (jobTime >= job.time) {
+          jobTime = -1;
+          jobs.shift();
+          if (jobs.length) go(jobs[0].to);
+        }
+      }
     }
     // Keep the walk speed stable on software WebGL and high-DPI displays.
     frameCost += dt;
@@ -635,13 +891,23 @@ export function start(
       T.MathUtils.smoothstep(petTime, 0.15, 0.63) *
       (1 - T.MathUtils.smoothstep(petTime, 3.08, 3.6));
     const contact = pet > 0.94;
+    const working = jobTime >= 0 && !!jobs[0]?.crouch;
+    crouch = Math.max(
+      pet,
+      T.MathUtils.damp(
+        crouch,
+        working && jobTime < jobs[0].time * 0.72 ? 1 : 0,
+        7,
+        dt,
+      ),
+    );
     const moving = cat.animate(
       paused || desk ? 0 : dt,
       time === 3,
       pet,
       player,
       reduced.matches,
-      petTime >= 0,
+      petTime >= 0 && sit === 0,
     );
     if (petTime >= 0) {
       const phase = ((petTime - 0.63) * Math.PI * 2) / 0.82;
@@ -657,49 +923,109 @@ export function start(
     const kitty = cat.cat.position;
     petPoint.x = kitty.x;
     petPoint.z = kitty.z;
-    petPoint.markerY = kitty.y + 1.05;
+    petPoint.markerY = kitty.y + 0.78;
     petPoint.box[0] = kitty.x;
-    petPoint.box[1] = kitty.y + 0.42;
+    petPoint.box[1] = kitty.y + 0.26;
     petPoint.box[2] = kitty.z;
     if (
       elapsed - lastShadow >
-      (walking || moving || petTime >= 0 ? 0.08 : 0.75)
+      (walking || moving || petTime >= 0 || jobTime >= 0 || (sit > 0 && sit < 1)
+        ? 0.08
+        : seated
+          ? 0.25
+          : 0.75)
     ) {
       renderer.shadowMap.needsUpdate = true;
       lastShadow = elapsed;
     }
     const rest = elapsed - lastMove;
-    const drinking = !walking && !typing && rest % 13 > 10 && !reduced.matches;
-    animate(
-      reduced.matches && !walking ? 0 : elapsed,
-      dt,
-      walking,
-      typing,
-      drinking,
-      elapsed < lookUntil && !walking && petTime < 0,
-      handTarget,
-      pet,
+    const drinking =
+      !walking && !typing && !sit && rest % 13 > 10 && !reduced.matches;
+    const use = fire.update(
+      paused || desk ? 0 : dt,
+      reduced.matches ? 0 : elapsed,
+      time === 3,
+      sit,
+      reduced.matches,
     );
+    const { hands } = use;
+    if (pet > 0.02 || working) {
+      // Reach out from his side as he goes down.
+      lead.copy(pet > 0.02 ? handTarget : (jobs[0].at ?? flame));
+      body.worldToLocal(lead);
+      reachFrom.set(-0.3, 0.52, 0.08);
+      if (!fire.carrying) hands[0] = lead.lerpVectors(reachFrom, lead, crouch);
+    }
+    animate({
+      t: reduced.matches && !walking ? 0 : elapsed,
+      dt,
+      travel,
+      desk: typing,
+      sit: T.MathUtils.smootherstep(sit, 0, 0.66),
+      rest: T.MathUtils.smootherstep(sit, 0.6, 1),
+      crouch,
+      drink: drinking,
+      look: elapsed < lookUntil && !walking && petTime < 0 && !sit,
+      hands,
+      gaze: use.gaze + crouch * 0.12,
+      tip: use.tip,
+    });
+    const state: Fireside = {
+      seated,
+      lit: fire.lit,
+      wood: fire.logs > 0,
+      low: fire.low,
+      using: fire.want,
+    };
+    if (
+      (Object.keys(state) as (keyof Fireside)[]).some(
+        (key) => state[key] !== shown[key],
+      )
+    ) {
+      // Say so when the fire starts to fail, and again when it has burnt out.
+      if (state.low && (!shown.low || state.wood !== shown.wood))
+        noticeUntil = elapsed + 14;
+      shown = state;
+      events.fireside(shown);
+    }
     placeHeadphones(typing ? head : undefined);
-    stool.position.x = typing ? -2.125 : -2.27;
+    stool.position.x = typing ? -2.3 : -2.27;
     stool.rotation.y = typing ? 0 : -0.34;
     heart.visible = contact;
     heart.rotation.y = az;
     heart.position.set(
-      catHead.x + 0.56 * Math.cos(az),
-      kitty.y + 1.08 + (reduced.matches ? 0 : 0.07 * Math.sin(elapsed * 4)),
-      catHead.z - 0.56 * Math.sin(az),
+      catHead.x + 0.42 * Math.cos(az),
+      kitty.y + 0.86 + (reduced.matches ? 0 : 0.07 * Math.sin(elapsed * 4)),
+      catHead.z - 0.42 * Math.sin(az),
     );
+    const notice =
+      fire.low && elapsed < noticeUntil && !jobs.length
+        ? fire.lit
+          ? "The fire is dying. Add a log"
+          : "The fire has burnt out. Add a log"
+        : "";
     const hint = heart.visible
       ? "Happy cat!"
       : hover === "Work"
         ? "Open computer"
-        : hover || (near ? "E · " + near : "");
+        : hover
+          ? (deeds[hover]?.() ?? things[hover] ?? hover)
+          : notice ||
+            (near && !jobs.length && !touch.matches
+              ? "E · " + (deeds[near]?.() ?? near)
+              : "");
     if (previousHint !== hint) {
       previousHint = hint;
       events.hint(hint);
     }
     lighting(dt, time, weather, season);
+    for (const m of glossy)
+      m.envMapIntensity = T.MathUtils.damp(
+        m.envMapIntensity,
+        (time === 3 ? 0.12 : 0.3) * (m.metalness > 0.4 ? 2 : 1),
+        2.2,
+        dt,
+      );
     if (!desk) placeMarkers();
     if (desk < 0.45)
       particles(dt, reduced.matches ? 0 : elapsed, weather, season);
@@ -740,6 +1066,7 @@ export function start(
       });
       geometries.forEach((g) => g.dispose());
       pass.dispose();
+      reflections.dispose();
       renderer.dispose();
     },
   };

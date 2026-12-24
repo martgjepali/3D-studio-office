@@ -213,7 +213,8 @@
   width: 100%;
   flex: 1;
   border: none;
-  background: white;
+  /* Dawn shows while the isolated page starts. */
+  background: #101f22 url("/monitor/dawn.webp") bottom / cover;
   min-height: 0;
 }
 .folders {

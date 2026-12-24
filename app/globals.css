@@ -346,7 +346,7 @@ nav button:hover {
     padding: 0;
   }
   .dial button:not(.reading) {
-    min-width: 20px;
+    min-width: 26px;
   }
   .auto i {
     width: 36px;
@@ -604,6 +604,23 @@ main:not([data-desk="off"]) .game {
   height: 7px;
   background: #fff;
 }
+.spot[data-calling]::before {
+  background: #b4501c;
+  animation: calling 1.8s ease-in-out infinite;
+}
+@keyframes calling {
+  50% {
+    transform: scale(1.25);
+    box-shadow:
+      0 1px 5px #25181266,
+      0 0 0 9px #ffb36b4d;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spot[data-calling]::before {
+    animation: none;
+  }
+}
 .spot span {
   position: absolute;
   bottom: 100%;
@@ -622,6 +639,44 @@ main:not([data-desk="off"]) .game {
 .spot:is(:hover, :focus-visible)::before {
   transform: scale(1.22);
   background: #17574e;
+}
+.fireside {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(var(--dock) + 22px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: #1f291fe0;
+  border: 1px solid #fff3b43d;
+  border-radius: 32px;
+  color: #fff6df;
+  font-size: 14px;
+  font-weight: 600;
+}
+.fireside button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 24px;
+  white-space: nowrap;
+}
+.fireside button:hover {
+  background: #fff2cc2b;
+}
+.fireside button[aria-pressed="true"] {
+  background: #316252;
+}
+@media (max-width: 420px) {
+  .fireside button {
+    padding: 0 9px;
+    gap: 5px;
+    font-size: 13px;
+  }
 }
 .workDialog {
   width: min(800px, 94vw);
@@ -849,7 +904,8 @@ main:not([data-desk="off"]) .musicPlayer {
 .forecastButton:hover {
   text-decoration: underline;
 }
-.forecast a {
+.forecast a,
+.credit a {
   color: #ffd89b;
 }
 .forecastDay {

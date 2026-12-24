@@ -11,6 +11,7 @@ import {
   cream,
   pi,
 } from "./kit";
+import { plan, spots } from "./plan";
 
 export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
   const { group, mesh, box, ball, rod, cyl, ring, shade, batch, rand } = k;
@@ -35,6 +36,46 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
     h.scale.setScalar(d);
     h.castShadow = h.receiveShadow = false;
   }
+  // Blender timber and cloth share the grain and window light of the room.
+  models.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return;
+    const color = /^Paint (#\w{6})/.exec(o.material.name)?.[1];
+    if (color) o.material = k.finish(color);
+  });
+  function place(p: T.Object3D, name: string, x = 0, y = 0, z = 0, yaw = 0) {
+    const prop = models.getObjectByName(name)!;
+    prop.position.set(x, y, z);
+    prop.rotation.y = yaw;
+    p.add(prop);
+    return prop;
+  }
+  const volume = models.getObjectByName("Book")!;
+  const [cover, pages] = ["Cover", "Paper"].map((name) => {
+    let part!: T.Mesh;
+    volume.traverse((o) => {
+      if (o instanceof T.Mesh && o.material.name === name) part = o;
+    });
+    return part;
+  });
+  function book(
+    p: T.Object3D,
+    c: Paint,
+    x: number,
+    y: number,
+    z: number,
+    thick: number,
+    tall: number,
+    deep: number,
+    turn?: number,
+  ) {
+    const b = group(p, x, y, z);
+    mesh(b, cover.geometry, c, 0, 0, 0);
+    mesh(b, pages.geometry, "#ebcd9e", 0, 0, 0);
+    b.scale.set(thick, tall, deep);
+    // Stacked volumes lie flat with their spines facing out.
+    if (turn !== undefined) b.rotation.set(0, turn, pi / 2, "YXZ");
+    return b;
+  }
   const room = group(scene),
     floor = group(room);
   const gold = new T.MeshBasicMaterial({
@@ -42,7 +83,6 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
   });
   const trim = "#fff9f3",
     ash = "#e3bd91",
-    dark = "#382e2e",
     wood = "#d0aa80";
   const shelfLight = new T.MeshBasicMaterial({ color: "#fff2d8" });
   const books = [
@@ -86,7 +126,7 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
       const w = 0.084 + rand() * 0.075,
         h = 0.32 + rand() * 0.232;
       offset += w / 2;
-      box(
+      book(
         p,
         books[Math.floor(rand() * books.length)],
         offset,
@@ -95,11 +135,9 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
         w,
         h,
         0.294,
-        0.014,
       );
       for (const dy of [0.064, h - 0.055])
-        box(p, brass, offset, y + dy, z + 0.15, w * 0.84, 0.014, 0.01);
-      box(p, "#ebcd9e", offset, y + h + 0.001, z, w * 0.74, 0.006, 0.238);
+        box(p, brass, offset, y + dy, z + 0.142, w * 0.5, 0.014, 0.012);
       offset += w / 2 + 0.012;
     }
   }
@@ -132,7 +170,7 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
   // A soft contact shadow follows the plinth when the camera orbits.
   const contact = mesh(
     room,
-    new T.PlaneGeometry(12, 11),
+    new T.PlaneGeometry(14, 12.6),
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -140,25 +178,25 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
       void main(){local=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `varying vec2 local;
       void main(){
-        vec2 edge=max(abs(local)-vec2(4.17,3.43),0.);
+        vec2 edge=max(abs(local)-vec2(5.17,4.23),0.);
         float d=length(edge);
         float opacity=.43*exp(-d*6.)+.21*exp(-d*d*2.8);
         gl_FragColor=vec4(.047,.023,.018,opacity);
       }`,
     }),
-    -0.075,
+    plan.x - 0.075,
     -0.374,
-    0.02,
+    plan.z + 0.02,
   );
   contact.rotation.x = -pi / 2;
   contact.castShadow = contact.receiveShadow = false;
   // Porcelain-white plinth with an inset shadow line.
-  box(floor, "#ad9481", 0, -0.308, 0, 8.28, 0.12, 6.84, 0.05);
-  box(floor, trim, 0, -0.151, 0, 8.51, 0.285, 7.03, 0.048);
-  for (let i = 0; i < 17; i++) {
+  box(floor, "#ad9481", plan.x, -0.308, plan.z, 10.28, 0.12, 8.44, 0.05);
+  box(floor, trim, plan.x, -0.151, plan.z, 10.51, 0.285, 8.63, 0.048);
+  for (let i = 0; i < 21; i++) {
     let x = -4.17;
-    while (x < 4.165) {
-      const length = Math.min(4.17 - x, 1.97 + rand() * 1.66);
+    while (x < 6.165) {
+      const length = Math.min(6.17 - x, 1.97 + rand() * 1.66);
       const c = ["#dec8b1", "#ebdac7", "#e9d3bc", "#e6ceb5", "#e1cbb5"][
         Math.floor(rand() * 5)
       ];
@@ -171,14 +209,15 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
         length - 0.012,
         0.06,
         0.388,
+        0.008,
       );
       x += length;
     }
   }
-  box(room, "#fff6ef", -4.09, 2.38, 0, 0.22, 4.76, 6.83);
-  box(room, trim, -4.08, 4.79, 0, 0.32, 0.16, 6.94, 0.04);
-  box(room, trim, -4.08, 2.4, 3.39, 0.317, 4.8, 0.16, 0.026);
-  box(room, trim, -3.94, 0.14, 0, 0.09, 0.26, 6.8);
+  box(room, "#fff6ef", -4.09, 2.38, plan.z, 0.22, 4.76, 8.43);
+  box(room, trim, -4.08, 4.79, plan.z, 0.32, 0.16, 8.54, 0.04);
+  box(room, trim, -4.08, 2.4, 4.99, 0.317, 4.8, 0.16, 0.026);
+  box(room, trim, -3.94, 0.14, plan.z, 0.09, 0.26, 8.4);
 
   // Oak acoustic battens with a headphone hook.
   box(room, "#946d50", -3.959, 2.4, 2.717, 0.042, 4.67, 1.16);
@@ -209,22 +248,20 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
     const mount = head ?? hook;
     if (phones.parent === mount) return;
     mount.add(phones);
-    phones.position.set(0, head ? 0.18 : 0, 0);
+    phones.position.set(0, head ? 0.64 : 0, head ? -0.03 : 0);
     phones.rotation.y = head ? pi / 2 : 0;
     // Extend the band over the hair without stretching the ear cushions.
-    if (head) band.scale.set(1.65, 1.24, 2.13);
+    if (head) band.scale.set(1.3, 1.16, 1.17);
     else band.scale.setScalar(1);
-    for (const { cup, side } of cups) {
-      cup.position.set(0, head ? -0.23 : -0.18, side * (head ? 0.59 : 0.255));
-      cup.scale.setScalar(head ? 1.24 : 1);
-    }
+    for (const { cup, side } of cups)
+      cup.position.set(0, head ? -0.21 : -0.18, side * (head ? 0.345 : 0.255));
   }
 
   // Deep circular window with a miniature mountain landscape behind the wall.
   const wall = new T.Shape();
   wall.moveTo(-4, 0);
-  wall.lineTo(4.18, 0);
-  wall.lineTo(4.18, 4.77);
+  wall.lineTo(6.18, 0);
+  wall.lineTo(6.18, 4.77);
   wall.lineTo(-4, 4.77);
   wall.closePath();
   const opening = new T.Path();
@@ -233,79 +270,31 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
   mesh(
     room,
     new T.ExtrudeGeometry(wall, {
-      depth: 0.18,
+      depth: 0.215,
       bevelEnabled: false,
       curveSegments: 48,
     }),
-    "#cbb3a4",
+    "#fff6ef",
     0,
     0,
     -3.415,
   );
-  // Clip staggered courses to the nearest edge of the circular opening.
-  const clay = ["#a7634c", "#b9775f", "#a86c56", "#935947", "#ba7a61"];
-  for (let row = 0; row < 22; row++) {
-    const y = (row + 0.5) * 0.215,
-      dy = Math.max(0, Math.abs(y - 2.82) - 0.1075);
-    const half = Math.sqrt(Math.max(0, 1.53 ** 2 - dy ** 2));
-    for (let x = -4 - (row % 2) * 0.328; x < 4.04; x += 0.656) {
-      const start = Math.max(-3.98, x),
-        end = Math.min(4.04, x + 0.64);
-      const brick = (a: number, b: number) => {
-        if (b - a > 0.024)
-          box(
-            room,
-            clay[(row * 3 + Math.floor((x + 5) * 9)) % clay.length],
-            (a + b) / 2,
-            y,
-            -3.221,
-            b - a,
-            0.2,
-            0.042,
-            0.009,
-          );
-      };
-      if (!half) brick(start, end);
-      else {
-        brick(start, Math.min(end, 0.93 - half));
-        brick(Math.max(start, 0.93 + half), end);
-      }
-    }
-  }
-  box(room, trim, 0.04, 4.79, -3.33, 8.4, 0.165, 0.32, 0.04);
-  box(room, trim, 4.106, 2.39, -3.32, 0.17, 4.8, 0.31, 0.028);
-  box(room, trim, 0.03, 0.16, -3.15, 8.12, 0.31, 0.13);
+  box(room, trim, 1.04, 4.79, -3.33, 10.4, 0.165, 0.32, 0.04);
+  box(room, trim, 6.106, 2.39, -3.32, 0.17, 4.8, 0.31, 0.028);
+  box(room, trim, 1.03, 0.16, -3.15, 10.12, 0.31, 0.13);
   const win = group(room, 0.93, 2.82, -3.21);
   ring(win, walnut, 0, 0, 0, 1.594, 0.147);
   ring(win, brass, 0, 0, 0.104, 1.528, 0.055);
   ring(win, wood, 0, 0, 0.115, 1.665, 0.022);
   const landscape = dolomites(win);
-  const curtain = new T.MeshPhongMaterial({
-    color: "#dbc7ab",
-    side: T.DoubleSide,
-    shininess: 5,
-  });
-  const weave = new T.PlaneGeometry(0.72, 3.39, 64, 12);
-  const positions = weave.attributes.position;
-  for (let j = 0; j < positions.count; j++) {
-    const u = positions.getX(j),
-      v = positions.getY(j);
-    positions.setXYZ(
-      j,
-      u * (1 - v * 0.067),
-      v + 0.016 * Math.sin(u * 25),
-      0.063 * Math.sin(u * 35) + 0.018 * Math.sin(v * 2 + u * 9),
-    );
-  }
-  weave.computeVertexNormals();
-  for (const sign of [-1, 1])
-    mesh(win, weave, curtain, sign * 1.48, 0.01, 0.23);
+  place(win, "CurtainL", 0, 0, 0.23);
+  place(win, "CurtainR", 0, 0, 0.23);
   box(win, oak, 0, 1.735, 0.23, 3.85, 0.135, 0.35, 0.029);
   box(win, gold, 0, 1.665, 0.224, 3.69, 0.022, 0.105);
   for (const x of [-0.64, 0.64])
     box(win, walnut, x, 0, -0.011, 0.045, 2.75, 0.077);
   box(win, walnut, 0, 0.24, -0.01, 2.974, 0.057, 0.083);
-  // Recessed shelves and a low cabinet under the window.
+  // Recessed shelves, then a fireplace between low cabinets under the window.
   const shelf = group(room, -2.305, 0, -2.91);
   box(shelf, "#a78265", 0, 1.95, -0.248, 2.42, 3.86, 0.135);
   for (const s of [-1, 1])
@@ -318,40 +307,39 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
     library(shelf, -1.056, y + 0.052, 0.095, i % 2 ? 8 : 12);
     if (i % 2 === 0) {
       for (let j = 0; j < 3; j++)
-        box(
+        book(
           shelf,
           books[i + j],
           0.81,
           y + 0.101 + j * 0.098,
           0.05,
-          0.49,
           0.097,
+          0.49,
           0.33,
-          0.012,
-        ).rotation.y = j * 0.085;
+          j * 0.085,
+        );
     } else pot(shelf, 0.625, y + 0.052, 0, 0.72);
   }
   vine(shelf, 0.74, 3.858, 0.08);
   for (let i = 0; i < 3; i++)
-    box(
+    book(
       shelf,
       books[i + 1],
       -0.41,
       3.916 + i * 0.1,
       0.04,
-      0.75,
       0.1,
+      0.75,
       0.384,
-      0.024,
-    ).rotation.y = 0.09 * i;
-  box(room, "#cebaaa", 1.36, 0.469, -2.83, 4.75, 0.921, 0.71, 0.042);
-  box(room, ash, 1.36, 0.966, -2.83, 4.93, 0.116, 0.834, 0.028);
-  for (let i = 0; i < 6; i++) {
-    const x = -0.585 + 0.779 * i;
-    box(room, "#fff3e6", x, 0.49, -2.462, 0.748, 0.773, 0.069, 0.023);
-    box(room, ink, x, 0.68, -2.399, 0.238, 0.04, 0.037);
-  }
-  pot(room, -0.59, 1.03, -2.89, 0.96);
+      0.09 * i,
+    );
+  const { fireplace, rack, chair, fireTable } = spots;
+  place(room, "CabinetL", -1.075, 0, -2.83);
+  place(room, "Fireplace", fireplace.x, 0, fireplace.z);
+  place(room, "CabinetR", 1.975, 0, -2.83);
+  place(room, "LogRack", rack.x, 0, rack.z);
+  shade(room, rack.x, rack.z, 0.5, 0.36);
+  pot(room, -0.59, 1.003, -2.89, 0.96);
   // Cork board with pinned sketches and a small landscape print.
   const board = group(room, 3.408, 3.36, -3.147);
   box(board, walnut, 0, 0, 0, 1.01, 1.49, 0.088, 0.02);
@@ -391,23 +379,16 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
           0.004,
         );
   }
-  library(room, 2.895, 1.026, -2.9, 5);
+  library(room, 2.895, 1.003, -2.9, 5);
   const desk = group(room, -3.22, 0, 0.49);
   desk.rotation.y = pi / 2;
-  box(desk, ash, 0, 1.077, 0, 3.53, 0.151, 1.36, 0.046);
-  box(desk, ink, 0, 0.946, -0.16, 3.06, 0.112, 0.149, 0.018);
-  for (const s of [-1, 1]) {
-    const x = s * 1.484;
-    box(desk, ink, x, 0.516, 0, 0.142, 0.94, 0.189, 0.018);
-    for (const y of [0.05, 0.964])
-      box(desk, ink, x, y, 0, 0.166, 0.077, 1.16, 0.018);
-  }
+  place(desk, "DeskSet");
   for (const [i, color] of ["#ffdf82", "#a0dad3", "#f2b4b3"].entries())
     box(
       desk,
       color,
-      1.103 + i * 0.218,
-      1.16,
+      1.45 + i * 0.1,
+      1.156 + i * 0.006,
       0.431 + (i % 2) * 0.083,
       0.186,
       0.012,
@@ -418,9 +399,6 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
   for (const s of [-1, 1]) {
     const m = group(desk, s * 0.714, 1.156, -0.253);
     m.rotation.y = -s * 0.19;
-    box(m, ink, 0, 0.042, 0, 0.51, 0.075, 0.335, 0.035);
-    box(m, ink, 0, 0.283, 0, 0.094, 0.48, 0.076);
-    box(m, ink, 0, 0.771, 0, 1.408, 0.924, 0.107, 0.047);
     const glass = mesh(
       m,
       new T.PlaneGeometry(1.31, 0.817),
@@ -431,24 +409,6 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
     );
     glass.castShadow = glass.receiveShadow = false;
   }
-  box(desk, dark, 0, 1.165, 0.338, 1.87, 0.025, 0.55, 0.012);
-  box(desk, ink, 0, 1.214, 0.336, 1.06, 0.066, 0.362, 0.03);
-  for (let i = 0; i < 11; i++)
-    for (let j = 0; j < 4; j++)
-      box(
-        desk,
-        i === 0 ? oak : cream,
-        -0.461 + i * 0.092,
-        1.255,
-        0.213 + 0.08 * j,
-        0.076,
-        0.036,
-        0.062,
-      );
-  ball(desk, cream, 0.742, 1.225, 0.36, 0.099, 0.052, 0.135);
-  cyl(desk, cream, -1.16, 1.296, 0.33, 0.112, 0.267, 0.09);
-  cyl(desk, dark, -1.16, 1.432, 0.33, 0.101, 0.008);
-  ring(desk, cream, -1.274, 1.297, 0.337, 0.072, 0.02);
   pot(desk, 1.49, 1.154, 0.02, 0.87);
   // Offset floating shelves with recessed diffusers.
   for (const [x, y, w] of [
@@ -460,29 +420,47 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
   }
   library(desk, -1.394, 2.942, -0.441, 8);
   for (let j = 0; j < 3; j++)
-    box(
+    book(
       desk,
       books[5 - j],
       0.284,
       2.995 + j * 0.106,
       -0.454,
-      0.635,
       0.104,
+      0.635,
       0.36,
-      0.017,
-    ).rotation.y = j * 0.117;
+      j * 0.117,
+    );
   pot(desk, 0.58, 3.642, -0.45, 0.68, "#bc7058");
   vine(desk, 1.71, 3.642, -0.45);
   pot(room, -3.224, 0.02, 2.809, 1.963, "#d6a56e");
   pot(room, -3.317, 0.02, -1.93, 1.428);
-  // Low-pile linen with a bound hem.
-  box(room, "#b59980", 0.48, 0.023, 0.56, 4.56, 0.041, 3.31, 0.02);
-  box(room, "#e4d6c6", 0.48, 0.045, 0.56, 4.49, 0.016, 3.24, 0.008);
+  place(room, "Rug", spots.rug.x, 0.006, spots.rug.z);
+  // Coffee corner on the longer wall, then a lamp and side table under the maple.
+  place(room, "CoffeeBar", spots.coffee.x, 0, spots.coffee.z, pi / 2);
+  shade(room, -3.5, spots.coffee.z, 0.85, 1.35);
+  const { ottoman, table } = spots;
+  // The armchair and its leg rest face the fire.
+  for (const [name, at] of [
+    ["Lounge", chair],
+    ["Ottoman", ottoman],
+  ] as const)
+    place(room, name, at.x, 0, at.z, chair.yaw).scale.setScalar(0.86);
+  place(room, "FireTable", fireTable.x, 0, fireTable.z).scale.setScalar(0.92);
+  shade(room, chair.x, chair.z, 0.9, 0.9);
+  shade(room, fireTable.x, fireTable.z, 0.5, 0.5);
+  place(room, "SideTable", table.x, 0, table.z);
+  place(room, "FloorLamp", spots.lamp.x, 0, spots.lamp.z);
+  place(room, "Frames", 5.0, 3.62, -3.2);
+  shade(room, ottoman.x, ottoman.z, 0.6, 0.6);
+  shade(room, table.x, table.z, 0.55, 0.55);
+  shade(room, spots.lamp.x, spots.lamp.z, 0.45, 0.45);
   const stool = group(scene, -2.44, 0, 0.49);
-  stool.add(models.getObjectByName("Chair")!);
+  // Set back so the seat, not the gas column, sits under Mart.
+  place(stool, "DeskChair", 0.1, 0, 0, -pi / 2);
   shade(stool, 0, 0, 0.767, 0.689);
   // A potted maple changes foliage with the season.
-  const tree = group(room, 3.42, 0, -1.59);
+  const tree = group(room, spots.maple.x, 0, spots.maple.z);
   tree.scale.set(0.87, 0.94, 0.87);
   cyl(tree, "#bf905f", 0, 0.42, 0, 0.546, 0.83, 0.4);
   cyl(tree, walnut, 0, 0.831, 0, 0.498, 0.048);
@@ -496,7 +474,7 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
       crowns.push(o.material);
   });
   tree.add(maple);
-  shade(room, 3.1, -1.66, 1.36, 1.21);
+  shade(room, spots.maple.x - 0.3, spots.maple.z, 1.36, 1.21);
   // Pivoting reading lamp with an enamel shade and a recessed opal lens.
   const lamp = group(desk, -1.59, 1.156, -0.11);
   const enamel = "#304641";
@@ -512,22 +490,30 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
   ring(hood, brass, 0, -0.208, 0, 0.185, 0.01).rotation.x = pi / 2;
   ball(hood, gold, 0, -0.207, 0, 0.171, 0.036, 0.171);
   halo(hood, 0, -0.252, 0, 0.68);
+  let shadeGlow!: T.MeshStandardMaterial;
+  room.traverse((o) => {
+    if (o instanceof T.Mesh && o.material.name === "Lampshade")
+      shadeGlow = o.material;
+  });
+  shadeGlow.emissive.set("#ffb464");
+  shadeGlow.emissiveIntensity = 0;
   batch(room);
   placeHeadphones();
   batch(stool);
   const daylight = new T.HemisphereLight("#fff0d1", "#f1d6c6", 1.6);
   const key = new T.DirectionalLight("#ffe0b0", 2.39);
-  key.position.set(5.4, 7, 2.1);
+  key.target.position.set(plan.x, 0, plan.z);
+  key.position.set(5.4 + plan.x, 7, 2.1 + plan.z);
   key.castShadow = true;
   Object.assign(key.shadow.camera, {
-    left: -6,
-    right: 6,
-    top: 6,
-    bottom: -6,
+    left: -7.6,
+    right: 7.6,
+    top: 7,
+    bottom: -7,
     near: 0.1,
     far: 24,
   });
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.set(2048, 2048);
   key.shadow.normalBias = 0.026;
   key.shadow.bias = -0.00038;
   key.shadow.radius = 4;
@@ -542,7 +528,9 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
   monitor.position.set(-2.7, 1.88, 0.5);
   const accent = new T.PointLight("#ffb052", 0, 7);
   accent.position.set(-2.2, 3.06, -1.38);
-  scene.add(daylight, key, warm, sill, monitor, accent);
+  const reading = new T.PointLight("#ffb667", 0, 5.5);
+  reading.position.set(spots.lamp.x - 0.1, 1.9, spots.lamp.z + 0.15);
+  scene.add(daylight, key, key.target, warm, sill, monitor, accent, reading);
   const palettes = [
     ["#f7b5ba", "#c96584", "#ffe0ca"],
     ["#719443", "#367352", "#a6bf48"],
@@ -576,6 +564,9 @@ export function buildRoom(scene: T.Scene, k: Kit, models: T.Group) {
     crowns.forEach((c, i) => blend(c.color, palettes[season][i]));
     blend(shelfLight.color, night ? "#ffca86" : "#ebd8b7");
     accent.intensity += ((night ? 7 : 0) - accent.intensity) * ease;
+    reading.intensity += ((night ? 8 : 0) - reading.intensity) * ease;
+    shadeGlow.emissiveIntensity +=
+      ((night ? 1.25 : 0.08) - shadeGlow.emissiveIntensity) * ease;
   }
   return { lighting, stool, phones, placeHeadphones };
 }

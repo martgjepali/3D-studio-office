@@ -1,225 +1,402 @@
 import * as T from "three";
-import { type Kit, brass, cream, ink, pi } from "./kit";
+import { type Kit, cream, ink, pi } from "./kit";
+import { spots } from "./plan";
+
+// Clothing outlines as rows of height, half width, half depth and forward offset.
+type Outline = [number, number, number, number?][];
+const torso: Outline = [
+    [0.555, 0.273, 0.19],
+    [0.62, 0.264, 0.183],
+    [0.76, 0.241, 0.166],
+    [0.88, 0.262, 0.18, 0.006],
+    [0.98, 0.287, 0.192, 0.01],
+    [1.05, 0.291, 0.183, 0.005],
+    [1.105, 0.268, 0.16],
+    [1.145, 0.21, 0.138, 0],
+    [1.17, 0.14, 0.118, 0.004],
+    [1.186, 0.11, 0.112, 0.008],
+  ],
+  hem: Outline = [
+    [0.55, 0.269, 0.186],
+    [0.552, 0.277, 0.194],
+    [0.574, 0.275, 0.192],
+    [0.576, 0.267, 0.184],
+  ],
+  collar: Outline = [
+    [1.17, 0.12, 0.118, 0.008],
+    [1.182, 0.124, 0.125, 0.008],
+    [1.2, 0.115, 0.118, 0.008],
+    [1.204, 0.107, 0.11, 0.008],
+    [1.19, 0.1, 0.104, 0.008],
+  ],
+  sleeve: Outline = [
+    [-0.205, 0.093, 0.1],
+    [-0.13, 0.098, 0.108],
+    [-0.02, 0.1, 0.116],
+    [0.04, 0.086, 0.106],
+    [0.075, 0.052, 0.068],
+    [0.087, 0.001, 0.001],
+  ],
+  cuff: Outline = [
+    [-0.2, 0.07, 0.076],
+    [-0.212, 0.09, 0.097],
+    [-0.21, 0.096, 0.103],
+    [-0.19, 0.096, 0.103],
+    [-0.188, 0.09, 0.097],
+  ],
+  bare: Outline = [
+    [-0.265, 0.064, 0.066],
+    [-0.21, 0.07, 0.073],
+    [-0.15, 0.077, 0.082],
+  ],
+  forearm: Outline = [
+    [-0.25, 0.044, 0.046],
+    [-0.19, 0.049, 0.052],
+    [-0.09, 0.064, 0.067],
+    [0, 0.064, 0.066],
+  ],
+  seat: Outline = [
+    [0.455, 0.001, 0.001],
+    [0.47, 0.17, 0.12],
+    [0.51, 0.248, 0.164],
+    [0.58, 0.252, 0.168],
+    [0.64, 0.235, 0.155],
+  ],
+  trouser: Outline = [
+    [-0.395, 0.121, 0.138],
+    [-0.24, 0.123, 0.143],
+    [-0.07, 0.112, 0.138],
+    [0.01, 0.092, 0.12],
+    [0.04, 0.06, 0.08],
+  ],
+  turnup: Outline = [
+    [-0.39, 0.098, 0.113],
+    [-0.402, 0.119, 0.136],
+    [-0.398, 0.124, 0.141],
+    [-0.372, 0.123, 0.141],
+    [-0.37, 0.118, 0.136],
+  ],
+  thigh: Outline = [
+    [-0.5, 0.066, 0.07],
+    [-0.41, 0.075, 0.08],
+    [-0.3, 0.083, 0.091],
+  ],
+  calf: Outline = [
+    [-0.41, 0.044, 0.048],
+    [-0.3, 0.054, 0.06, -0.006],
+    [-0.15, 0.071, 0.08, -0.014],
+    [0, 0.066, 0.07],
+  ],
+  sock: Outline = [
+    [-0.385, 0.055, 0.06, -0.004],
+    [-0.285, 0.064, 0.071, -0.008],
+    [-0.281, 0.059, 0.066, -0.008],
+  ];
+// Hip to knee, knee to floor, and the hip height those add up to.
+const upperLeg = 0.5,
+  lowerLeg = 0.56,
+  hipLine = 0.614,
+  stand = upperLeg + lowerLeg - hipLine - 0.012,
+  ankle = 0.06;
+const upperArm = 0.26,
+  foreArm = 0.27;
+// One foot's share of the walk: the ground it covers while planted, and for how
+// much of the cycle. Together they fix the distance walked per cycle.
+const pace = 0.9,
+  planted = 0.56;
+/** The cat, her bed and her ball were modelled larger than life. */
+const catSize = 0.6;
+const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
+
+export type Pose = {
+  t: number;
+  dt: number;
+  /** Distance walked this frame. */
+  travel: number;
+  desk: boolean;
+  /** How far he has settled into the armchair, 0 to 1. */
+  sit: number;
+  /** How far his legs are up on the leg rest, 0 to 1. */
+  rest: number;
+  /** 0 standing, 1 down on his haunches. */
+  crouch: number;
+  drink: boolean;
+  look: boolean;
+  /** Places for each hand to hold, right then left, in body space. */
+  hands: [T.Vector3?, T.Vector3?];
+  /** Extra downward gaze and sideways lean. */
+  gaze: number;
+  tip: number;
+};
 
 export function developer(scene: T.Scene, k: Kit, models: T.Group) {
-  const { group, ball, box, cyl, ring, rod, shade } = k;
+  const { group, ball, cyl, ring, loft, shade } = k;
   const actor = group(scene),
     hips = group(actor),
-    body = group(actor, 0, 0.04, 0);
+    // The upper body leans from the hips.
+    spine = group(actor),
+    body = group(spine, 0, -hipLine, 0);
   shade(actor, 0, 0, 0.83, 0.55, 0.065);
-  const skin = "#ffdccb",
-    hair = "#36251d",
-    hoodie = "#117776",
-    dark = "#105155",
-    pants = "#343551";
-  const head = group(body, 0, 1.54, 0);
-  box(head, skin, 0, 0, 0, 0.94, 0.84, 0.85, 0.33);
-  // Follow the rounded jaw with a close crop, leaving the smile clear.
-  const beard = "#543d34";
-  const jaw = new T.PlaneGeometry(1, 1, 80, 16);
-  const vertices = jaw.attributes.position;
-  for (let i = 0; i < vertices.count; i++) {
-    const angle = vertices.getX(i) * pi * 1.22;
-    const side = Math.abs(Math.sin(angle));
-    const t = 0.5 - vertices.getY(i);
-    const top = -0.251 + 0.118 * side + 0.174 * side ** 14;
-    const y = T.MathUtils.lerp(top, -0.425, t);
-    // The head's bevel is a .33 radius around a .28 by .19 core.
-    const r = Math.sqrt(Math.max(0, 0.339 ** 2 - Math.max(0, -y - 0.09) ** 2));
-    const dx = Math.sin(angle),
-      dz = Math.cos(angle);
-    vertices.setXYZ(
-      i,
-      0.14 * Math.tanh(dx * 4) + r * dx,
-      y,
-      0.095 * Math.tanh(dz * 6) + r * dz,
-    );
-  }
-  jaw.computeVertexNormals();
-  k.mesh(
-    head,
-    jaw,
-    new T.MeshPhongMaterial({ color: beard, side: T.DoubleSide, shininess: 4 }),
-    0,
-    0,
-    0,
-  );
-  for (const side of [-1, 1]) {
-    ball(
-      head,
-      beard,
-      0.055 * side,
-      -0.157,
-      0.428,
-      0.066,
-      0.019,
-      0.013,
-    ).rotation.z = -side * 0.22;
-  }
-  head.add(models.getObjectByName("Quiff")!);
-  ball(head, skin, 0, -0.085, 0.432, 0.058, 0.048, 0.047);
-  const eyes: T.Group[] = [];
+  const skin = "#d08c70",
+    shirt = "#1b1c20",
+    seam = "#121316",
+    shorts = "#f3f1ec",
+    crease = "#d9d5cd";
+  // The portrait hangs from the chin, so nods pivot at the neck.
+  const head = group(body, 0, 1.195, 0.02);
+  // Scaling the joint keeps the headphones fitted to the portrait.
+  head.scale.setScalar(0.62);
+  const portrait = models.getObjectByName("Portrait")!;
+  portrait.scale.setScalar(0.37);
+  head.add(portrait);
   const legs: T.Group[] = [],
-    arms: T.Group[] = [];
+    shins: T.Group[] = [],
+    feet: T.Group[] = [],
+    arms: T.Group[] = [],
+    elbows: T.Group[] = [];
+  const sneaker = models.getObjectByName("Sneaker")!;
+  loft(hips, shorts, seat);
   for (const s of [-1, 1]) {
-    ball(head, skin, s * 0.46, -0.06, 0, 0.089, 0.12, 0.1);
-    const eye = group(head, s * 0.175, -0.024, 0.431);
-    eyes.push(eye);
-    ball(eye, "#2c1820", 0, 0, 0, 0.039, 0.071, 0.023);
-    ball(eye, "#fff6dc", 0.012, 0.029, 0.018, 0.013);
-    box(
-      head,
-      hair,
-      s * 0.18,
-      0.145,
-      0.405,
-      0.116,
-      0.026,
-      0.021,
-      0.01,
-    ).rotation.z = -s * 0.08;
-    const arm = group(body, s * 0.306, 1.015, 0);
-    ball(arm, hoodie, 0, -0.19, 0, 0.119, 0.271, 0.135);
-    cyl(arm, dark, 0, -0.39, 0, 0.111, 0.08);
-    ball(arm, skin, 0, -0.475, 0.017, 0.093, 0.114, 0.098);
+    const arm = group(body, s * 0.284, 1.035, 0);
+    loft(arm, shirt, sleeve);
+    loft(arm, seam, cuff);
+    loft(arm, skin, bare);
+    const elbow = group(arm, 0, -upperArm, 0);
+    ball(elbow, skin, 0, 0, 0, 0.064, 0.064, 0.066);
+    loft(elbow, skin, forearm);
+    ball(elbow, skin, 0, -foreArm - 0.012, 0.008, 0.054, 0.08, 0.066);
+    ball(elbow, skin, -s * 0.04, -foreArm + 0.018, 0.04, 0.023, 0.046, 0.027);
     arms.push(arm);
-    const leg = group(hips, s * 0.154, 0.614, 0);
-    cyl(leg, pants, 0, -0.22, 0, 0.132, 0.43, 0.115);
-    box(leg, cream, 0, -0.49, 0.047, 0.256, 0.18, 0.37, 0.076);
-    box(leg, "#c26d41", 0, -0.56, 0.05, 0.26, 0.055, 0.377, 0.025);
-    box(leg, "#f9ba57", 0, -0.424, 0.12, 0.18, 0.032, 0.042, 0.013);
+    elbows.push(elbow);
+    const leg = group(hips, s * 0.137, hipLine, 0);
+    loft(leg, shorts, trouser);
+    loft(leg, crease, turnup);
+    loft(leg, skin, thigh);
+    const shin = group(leg, 0, -upperLeg, 0);
+    ball(shin, skin, 0, 0, 0.002, 0.067, 0.07, 0.073);
+    loft(shin, skin, calf);
+    loft(shin, shorts, sock);
+    // The shoe turns at the ankle, a little above its sole.
+    const foot = group(shin, 0, ankle - lowerLeg, 0.01);
+    const shoe = sneaker.clone();
+    shoe.position.set(0, -ankle, 0);
+    foot.add(shoe);
+    shins.push(shin);
+    feet.push(foot);
     legs.push(leg);
   }
-  meshSmile();
-  function meshSmile() {
-    const smile = k.mesh(
-      head,
-      new T.TorusGeometry(0.07, 0.009, 8, 20, 1.75),
-      "#703227",
-      0,
-      -0.135,
-      0.426,
-    );
-    smile.rotation.z = pi * 1.5 - 0.875;
-  }
-  box(body, hoodie, 0, 0.873, 0, 0.612, 0.632, 0.475, 0.155);
-  box(body, dark, 0, 0.603, 0, 0.58, 0.088, 0.44, 0.04);
-  ball(body, dark, 0, 1.123, -0.11, 0.4, 0.166, 0.305);
-  box(body, "#196967", 0, 0.76, 0.233, 0.333, 0.16, 0.035, 0.017);
-  for (const s of [-1, 1])
-    rod(
-      body,
-      cream,
-      [s * 0.064, 1.113, 0.19],
-      [s * 0.092, 0.899, 0.248],
-      0.012,
-    );
-  const cup = group(arms[1], 0, -0.535, 0.115);
+  loft(body, shirt, torso);
+  loft(body, seam, hem);
+  loft(body, seam, collar);
+  const cup = group(body);
+  cup.scale.setScalar(0.82);
   cyl(cup, "#ffbe58", 0, 0, 0, 0.093, 0.18, 0.075);
   cyl(cup, "#5b291c", 0, 0.091, 0, 0.077, 0.01);
   ring(cup, "#ffbe58", 0.09, 0.012, 0, 0.05, 0.015);
-  for (const sign of [-1, 1]) {
-    ball(head, "#edb7a9", sign * 0.48, -0.056, 0.078, 0.048, 0.071, 0.034);
-    ball(body, brass, sign * 0.09, 0.898, 0.247, 0.019);
-    const sleeve = arms[sign === 1 ? 1 : 0];
-    for (let j = 0; j < 3; j++)
-      ring(sleeve, dark, 0, -0.368 - j * 0.021, 0, 0.109, 0.008).rotation.x =
-        pi / 2;
-  }
 
-  // The bent sleeve needs two joints so the palm can follow the kitten's head.
-  const reach = group(body, -0.306, 1.015, 0);
-  const upper = ball(reach, hoodie, 0, 0, 0, 0.12, 0.2, 0.123);
-  const forearm = group(reach);
-  ball(forearm, hoodie, 0, -0.08, 0, 0.116, 0.171, 0.119);
-  cyl(forearm, dark, 0, -0.18, 0, 0.111, 0.08);
-  const palm = ball(forearm, skin, 0, -0.27, 0, 0.097, 0.122, 0.082);
-  const down = new T.Vector3(0, -1, 0);
-  const wrist = new T.Vector3(),
-    axis = new T.Vector3(),
-    bend = new T.Vector3();
-  function stroke(target: T.Vector3, amount: number) {
-    // Solve the elbow in shoulder space, with a low, slightly outward bend.
-    reach.worldToLocal(wrist.copy(target));
-    wrist.lerp(axis.set(-0.04, -0.475, 0.017), 1 - amount);
-    wrist.y += Math.sin(pi * amount) * 0.14;
-    const length = wrist.length();
-    axis.copy(wrist).normalize();
-    bend.set(-0.36, -1, -0.17);
-    bend.addScaledVector(axis, -bend.dot(axis)).normalize();
-    const half = length / 2;
-    const offset = Math.sqrt(Math.max(0, 0.27 ** 2 - half ** 2));
-    const elbow = forearm.position
-      .copy(axis)
-      .multiplyScalar(half)
-      .addScaledVector(bend, offset);
-    upper.position.copy(elbow).multiplyScalar(0.5);
-    upper.scale.y = elbow.length() / 2 + 0.099;
-    upper.quaternion.setFromUnitVectors(down, axis.copy(elbow).normalize());
-    forearm.quaternion.setFromUnitVectors(
-      down,
-      axis.subVectors(wrist, elbow).normalize(),
+  const reach = new T.Vector3(),
+    bend = new T.Vector3(),
+    upper = new T.Vector3(),
+    fore = new T.Vector3(),
+    across = new T.Vector3(),
+    basis = new T.Matrix4(),
+    turned = new T.Quaternion(),
+    swingTo = new T.Euler();
+  /** Turn shoulder and elbow until the palm rests on a point in body space. */
+  function hold(i: number, target: T.Vector3, rate: number) {
+    const side = i ? 1 : -1;
+    reach.subVectors(target, arms[i].position);
+    const d = T.MathUtils.clamp(
+      reach.length(),
+      0.12,
+      upperArm + foreArm - 0.004,
     );
-    forearm.scale.y = elbow.distanceTo(wrist) / 0.27;
-    palm.scale.y = 0.122 / forearm.scale.y;
+    reach.normalize();
+    // Elbows drop, and drift a little outwards and back.
+    bend.set(side * 0.55, -1, -0.3);
+    bend.addScaledVector(reach, -bend.dot(reach)).normalize();
+    const along = (upperArm ** 2 + d ** 2 - foreArm ** 2) / (2 * d);
+    upper
+      .copy(reach)
+      .multiplyScalar(along)
+      .addScaledVector(
+        bend,
+        Math.sqrt(Math.max(0, upperArm ** 2 - along ** 2)),
+      );
+    fore.copy(reach).multiplyScalar(d).sub(upper).normalize();
+    upper.normalize();
+    const flex = Math.acos(T.MathUtils.clamp(upper.dot(fore), -1, 1));
+    fore.addScaledVector(upper, -fore.dot(upper)).normalize();
+    upper.negate();
+    across.crossVectors(upper, fore);
+    turned.setFromRotationMatrix(basis.makeBasis(across, upper, fore));
+    arms[i].quaternion.slerp(turned, rate);
+    elbows[i].rotation.x += (-flex - elbows[i].rotation.x) * rate;
   }
-  let gait = 0;
-  function animate(
-    t: number,
-    dt: number,
-    walking: boolean,
-    typing: boolean,
-    drink: boolean,
-    look: boolean,
-    handTarget?: T.Vector3,
-    pet = 0,
-  ) {
-    gait += dt * 11;
-    const step = walking ? Math.sin(gait) : 0;
-    hips.position.y = 0.043 + Math.abs(step) * 0.086 + (typing ? 0.073 : 0);
-    const lean = 0.32 * pet;
-    body.rotation.x = lean;
-    body.position.set(
-      0,
-      hips.position.y + 0.61 * (1 - Math.cos(lean)),
-      -0.61 * Math.sin(lean),
+  /** Where a palm is now, in body space. */
+  function palm(i: number, out: T.Vector3) {
+    return out
+      .set(0, -foreArm, 0)
+      .applyQuaternion(elbows[i].quaternion)
+      .add(upper.set(0, -upperArm, 0))
+      .applyQuaternion(arms[i].quaternion)
+      .add(arms[i].position);
+  }
+  // Bend hip and knee so the ankle lands on a point below the hip.
+  function plant(i: number, below: number, forward: number, tilt: number) {
+    const a = upperLeg,
+      b = lowerLeg - ankle;
+    const d = T.MathUtils.clamp(Math.hypot(below, forward), 0.2, a + b - 0.001);
+    const hip =
+      Math.atan2(-forward, below) -
+      Math.acos((a * a + d * d - b * b) / (2 * a * d));
+    const knee = pi - Math.acos((a * a + b * b - d * d) / (2 * a * b));
+    legs[i].rotation.x = hip;
+    shins[i].rotation.x = knee;
+    feet[i].rotation.x = tilt - hip - knee;
+  }
+  let gait = 0,
+    stride = 0,
+    raise = 0,
+    turn = 0,
+    nod = 0,
+    tip = 0;
+  const grip = new T.Vector3();
+  const { lerp, smoothstep, smootherstep, clamp } = T.MathUtils;
+  function animate({
+    t,
+    dt,
+    travel,
+    desk,
+    sit,
+    rest,
+    crouch,
+    drink,
+    look,
+    hands,
+    gaze,
+    tip: aside,
+  }: Pose) {
+    // Steps follow the distance covered, so planted feet never slide.
+    gait = (gait + (travel * planted) / pace) % 1;
+    const speed = dt > 0 ? travel / dt : 0;
+    if (dt > 0) stride += (clamp(speed / 1.5, 0, 1) - stride) * ease(9, dt);
+    if (desk) stride = 0;
+    raise += ((drink ? 1 : 0) - raise) * ease(7, dt);
+    tip += (aside - tip) * ease(7, dt);
+    const beat = Math.cos(gait * pi * 4);
+    const upright = stand - stride * (0.07 + 0.026 * beat);
+    // Sit at the desk, sink into the armchair, or crouch.
+    hips.position.y = desk
+      ? 0.116
+      : lerp(lerp(upright, 0.145, sit), -0.19, crouch);
+    const side = Math.sin((gait - planted / 2) * pi * 2 + pi / 2) * stride;
+    // Lean forward on the way down into the chair, then settle back.
+    const lean =
+      0.55 * crouch +
+      0.05 * stride +
+      0.5 * Math.sin(pi * sit) * (1 - sit) -
+      0.36 * smoothstep(sit, 0.5, 1);
+    spine.position.y = hips.position.y + hipLine;
+    spine.rotation.set(
+      lean,
+      Math.cos(gait * pi * 2) * stride * 0.1,
+      side * 0.018 + tip,
     );
-    head.rotation.y = look ? -0.85 : Math.sin(t * 1.3) * 0.085;
-    head.rotation.x = look ? -0.19 : typing ? 0.12 : Math.sin(t * 2.5) * 0.037;
-    head.rotation.x += pet * 0.28;
-    head.rotation.y -= pet * 0.3;
-    eyes.forEach((eye) => (eye.scale.y = t % 4.3 < 0.13 ? 0.06 : 1));
-    cup.visible = drink;
+    turn += ((look ? -0.85 : Math.sin(t * 1.3) * 0.085) - turn) * ease(8, dt);
+    nod +=
+      ((look ? -0.19 : desk ? 0.12 : Math.sin(t * 2.5) * 0.037) + gaze - nod) *
+      ease(6, dt);
+    // The head stays level and forward while the shoulders swing.
+    head.rotation.y = turn - spine.rotation.y;
+    head.rotation.x = nod - lean * (lean > 0 ? 0.45 : 0.8);
+    head.rotation.z = -tip * 0.7;
     for (let i = 0; i < 2; i++) {
       const dir = i === 0 ? 1 : -1;
-      legs[i].rotation.x = typing ? -1.22 : step * dir * 0.67;
-      arms[i].rotation.x = typing
-        ? -1.78 + Math.sin(t * 15) * dir * 0.115
-        : drink && i === 1
-          ? -2.07
-          : -step * dir * 0.6 - 0.08;
-      arms[i].rotation.z = drink && i === 1 ? -0.48 : dir * -0.1;
+      const phase = (gait + i / 2) % 1;
+      let forward: number, lift: number, tilt: number;
+      if (phase < planted) {
+        const u = phase / planted;
+        forward = pace * (0.5 - u);
+        // Land on the heel, then roll up onto the toes.
+        tilt =
+          -0.24 * (1 - smoothstep(u, 0, 0.22)) + 0.55 * smoothstep(u, 0.6, 1);
+        lift = Math.sin(Math.abs(tilt)) * (tilt > 0 ? 0.19 : 0.09);
+      } else {
+        const u = (phase - planted) / (1 - planted);
+        forward = pace * (smootherstep(u, 0, 1) - 0.5);
+        tilt = 0.55 - 0.79 * smoothstep(u, 0, 0.85);
+        lift =
+          0.19 * Math.sin(0.55) * (1 - smoothstep(u, 0, 0.7)) +
+          0.11 * Math.sin(pi * u) +
+          0.09 * Math.sin(0.24) * smoothstep(u, 0.6, 1);
+      }
+      forward *= stride;
+      lift *= stride;
+      tilt *= stride;
+      if (desk) forward = 0.42;
+      // One foot goes back onto its toes in a crouch.
+      const toes = i ? 0.7 * crouch : 0;
+      tilt += toes;
+      lift += 0.19 * Math.sin(toes);
+      forward += crouch * (i ? -0.2 : 0.17) + sit * (i ? 0.44 : 0.53);
+      // Heels lift over the edge of the leg rest before they stretch out.
+      const over = smoothstep(rest, 0.25, 1);
+      forward = lerp(forward, i ? 0.9 : 0.94, over);
+      lift = lerp(lift, 0.55, smoothstep(rest, 0, 0.7));
+      tilt = lerp(tilt, i ? -1.05 : -1.2, over);
+      plant(i, spine.position.y - ankle - lift, forward, tilt);
+      let target = hands[i];
+      if (desk)
+        // Fingers dance over the keyboard.
+        target = grip.set(
+          -dir * 0.16,
+          1.13 + Math.max(0, Math.sin(t * 15 + i * 2)) * 0.03,
+          0.4 + Math.sin(t * 9 + i) * 0.012,
+        );
+      else if (i === 1 && raise > 0.02 && !target)
+        target = grip.set(
+          lerp(0.31, 0.085, raise),
+          lerp(0.56, 1.2, raise),
+          0.06 + 0.33 * smoothstep(raise, 0, 0.8),
+        );
+      if (target) hold(i, target, ease(desk ? 24 : 15, dt));
+      else {
+        swingTo.set(
+          Math.cos(phase * pi * 2) * stride * 0.5 - 0.02,
+          0,
+          -dir * 0.1,
+        );
+        turned.setFromEuler(swingTo);
+        arms[i].quaternion.slerp(turned, ease(15, dt));
+        const flex =
+          -0.16 - stride * (0.3 + 0.2 * Math.cos(phase * pi * 2 + pi));
+        elbows[i].rotation.x += (flex - elbows[i].rotation.x) * ease(15, dt);
+      }
     }
-    reach.visible = !!handTarget && pet > 0;
-    arms[0].visible = !reach.visible;
-    if (handTarget && reach.visible) stroke(handTarget, pet);
-    cup.rotation.x = -arms[1].rotation.x;
-    cup.rotation.z = -arms[1].rotation.z;
+    cup.visible = raise > 0.3 && !hands[1];
+    palm(1, cup.position);
+    cup.position.x -= 0.075;
+    cup.position.y += 0.03;
+    cup.rotation.x = -0.45 * smoothstep(raise, 0.75, 1);
   }
-  return { actor, head, animate };
+  return { actor, head, body, palm, animate };
 }
 
-export function kitten(scene: T.Scene, k: Kit) {
+export function kitten(scene: T.Scene, k: Kit, models: T.Group) {
   const { group, ball, ring, cyl, shade, rod } = k;
-  const bed = group(scene, 2.84, 0.055, 1.87);
+  const u = catSize;
+  const bed = group(scene, spots.bed.x, 0.02, spots.bed.z);
+  bed.scale.setScalar(0.7);
   shade(bed, 0, 0, 1.25, 0.88, 0.002);
-  ball(bed, "#b45b40", 0, 0.11, 0, 0.754, 0.19, 0.594);
-  ball(bed, "#f0b479", 0, 0.166, 0, 0.68, 0.164, 0.53);
+  bed.add(models.getObjectByName("CatBed")!);
 
   const fur = "#e7852d",
     stripe = "#b9521d";
   const cat = group(scene, 1.56, 0.055, 1.42);
+  cat.scale.setScalar(u);
   const shadow = group(scene);
+  shadow.scale.setScalar(u);
   shade(shadow, 0, 0, 1.07, 0.73, 0.005);
   const torso = group(cat);
   const body = ball(torso, fur, 0, 0, 0, 0.293, 0.279, 0.466);
@@ -285,7 +462,10 @@ export function kitten(scene: T.Scene, k: Kit) {
   );
 
   // The toy rolls about the axis perpendicular to its travel.
-  const toy = group(scene, 0.88, 0.21, 1.85);
+  const radius = 0.155 * u,
+    rest = 0.055 + radius;
+  const toy = group(scene, 1.3, rest, 1.75);
+  toy.scale.setScalar(u);
   const toyShadow = group(scene);
   shade(toyShadow, 0, 0, 0.47, 0.4, 0.005);
   ball(toy, "#087c86", 0, 0, 0, 0.155);
@@ -295,13 +475,13 @@ export function kitten(scene: T.Scene, k: Kit) {
     dir = new T.Vector3(),
     axis = new T.Vector3();
   const sites = [
-    [0.15, 0.12],
-    [2.32, -0.46],
-    [-0.82, 1.84],
+    [0.62, 0.42],
+    [3.3, -0.2],
+    [-0.6, 3.2],
     [1.72, 0.55],
-    [0.48, 1.84],
+    [1.9, 2.7],
     [2.38, 0.35],
-    [-0.88, -0.47],
+    [0.75, -0.3],
   ];
   let index = 0,
     speed = 0,
@@ -317,7 +497,7 @@ export function kitten(scene: T.Scene, k: Kit) {
   function toss(player: T.Vector3, thrown = true) {
     for (let i = 0; i < sites.length; i++) {
       const [x, z] = sites[index++ % sites.length];
-      target.set(x, 0.21, z);
+      target.set(x, rest, z);
       if (
         distance(target, player) > 1.05 &&
         distance(target, toy.position) > 1.35 &&
@@ -362,14 +542,14 @@ export function kitten(scene: T.Scene, k: Kit) {
         const left = distance(b, target);
         const move = Math.min(left, speed * step);
         b.addScaledVector(dir, move);
-        toy.rotateOnWorldAxis(axis, move / 0.155);
+        toy.rotateOnWorldAxis(axis, move / radius);
         speed = left <= move ? 0 : speed * (1 - move / (2 * left));
       }
-      if (vertical || b.y > 0.21) {
+      if (vertical || b.y > rest) {
         vertical -= 10 * step;
         b.y += vertical * step;
-        if (b.y <= 0.21) {
-          b.y = 0.21;
+        if (b.y <= rest) {
+          b.y = rest;
           vertical = vertical < -0.48 ? -vertical * 0.4 : 0;
         }
       }
@@ -386,38 +566,38 @@ export function kitten(scene: T.Scene, k: Kit) {
         swat = 0;
         continue;
       }
-      running = !resting && !wait && d > (night ? 0.015 : 0.695);
+      running = !resting && !wait && d > (night ? 0.015 : 0.695 * u);
       if (running) {
         const move = Math.min(
-          d - (night ? 0 : 0.69),
-          step * (night ? 1.86 : 2.35),
+          d - (night ? 0 : 0.69 * u),
+          step * (night ? 1.3 : 1.75),
         );
         p.x += ((goal.x - p.x) * move) / d;
         p.z += ((goal.z - p.z) * move) / d;
-        stride += move * 9;
-      } else if (!night && !speed && !wait && d < 0.74 && !reduced) {
+        stride += (move * 9) / u;
+      } else if (!night && !speed && !wait && d < 0.74 * u && !reduced) {
         swat += step;
         if (swat > 1.76) toss(player, false);
       }
       // Give the ball room if it rolls under her chin.
-      if (!night && !speed && d < 0.59) {
+      if (!night && !speed && d < 0.59 * u) {
         p.x -= Math.sin(yaw) * step;
         p.z -= Math.cos(yaw) * step;
       }
       // Keep the two characters apart when their paths cross.
-      if (!night && distance(p, bed.position) > 0.86) {
+      if (!night && distance(p, bed.position) > 0.6) {
         const gap = distance(p, player);
-        if (gap < 0.66 && gap > 0.001) {
-          p.x += ((p.x - player.x) * (0.66 - gap)) / gap;
-          p.z += ((p.z - player.z) * (0.66 - gap)) / gap;
+        if (gap < 0.5 && gap > 0.001) {
+          p.x += ((p.x - player.x) * (0.5 - gap)) / gap;
+          p.z += ((p.z - player.z) * (0.5 - gap)) / gap;
           if (distance(b, player) < 1.1 && !speed) toss(player);
         }
       }
     }
     const t = reduced ? 0 : clock;
     const lift =
-      1 - T.MathUtils.smoothstep(distance(p, bed.position), 0.12, 0.79);
-    p.y = 0.055 + lift * 0.282;
+      1 - T.MathUtils.smoothstep(distance(p, bed.position), 0.09, 0.52);
+    p.y = 0.055 + lift * 0.2;
     const tap = T.MathUtils.smoothstep(swat, 1.47, 1.75);
     const bounce = running && !reduced ? 0.043 * Math.abs(Math.sin(stride)) : 0;
     const breath = Math.sin(t * 3);
@@ -464,7 +644,7 @@ export function kitten(scene: T.Scene, k: Kit) {
     shadow.position.set(p.x, 0.056, p.z);
     shadow.visible = lift < 0.5;
     toyShadow.position.set(b.x, 0.057, b.z);
-    toyShadow.scale.setScalar(0.21 / b.y);
+    toyShadow.scale.setScalar((u * rest) / b.y);
     return running || speed > 0;
   }
   return { cat, head, bed, toy, toss, animate };

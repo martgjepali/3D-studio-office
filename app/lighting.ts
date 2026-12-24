@@ -45,11 +45,13 @@ export function studioLight(
     if(z<.999){
       float occ=0.;
       vec3 spill=vec3(0.);
+      vec2 texels=vec2(textureSize(depth,0));
       vec2 v=vec2(.92388,.38268);
       for(int i=0;i<12;i++){
         float t=(float(i)+.5)/12.;
         float r=.012+.203*t*t;
-        vec2 shift=v*px*r;
+        // Whole-texel offsets let opposite samples cancel exactly on flat walls.
+        vec2 shift=floor(v*px*r*texels+.5)/texels;
         float f=blocker(shift,z,r)+blocker(-shift,z,r);
         occ+=clamp(f-.054,0.,1.);
         vec3 bright=texture2D(beauty,coord+shift*1.4).rgb;

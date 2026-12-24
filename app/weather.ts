@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Kit } from "./kit";
+import { plan } from "./plan";
 
 export function atmosphere(scene: T.Scene, k: Kit) {
   const obj = new T.Object3D();
@@ -12,9 +13,9 @@ export function atmosphere(scene: T.Scene, k: Kit) {
   flakes.frustumCulled = false;
   scene.add(flakes);
   const seeds = Array.from({ length: 600 }, () => [
-    k.rand() * 16 - 8,
+    k.rand() * 18 - 9 + plan.x,
     k.rand() * 10,
-    k.rand() * 15 - 7.5,
+    k.rand() * 17 - 8.5 + plan.z,
     k.rand(),
   ]);
   let old = 0,
@@ -42,7 +43,8 @@ export function atmosphere(scene: T.Scene, k: Kit) {
       const px = x + (rain ? -0.16 * fall : Math.sin(i + t) * 0.56);
       obj.position.set(px, 8.8 - fall, z);
       const size =
-        Math.abs(px) < 4.28 && Math.abs(z) < 3.52 ? 0 : 0.015 + r * 0.022;
+        px > plan.left && px < plan.right && z > plan.back && z < plan.front
+          ? 0 : 0.015 + r * 0.022;
       obj.scale.setScalar(size);
       if (rain) obj.scale.multiply(new T.Vector3(0.26, 4, 0.26));
       else if (!snow) obj.scale.y *= 1.8;

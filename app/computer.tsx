@@ -21,7 +21,13 @@ import {
   Save,
   SquareTerminal,
 } from "lucide-react";
-import { readFiles, samples, storageKey, type Files } from "./workspace";
+import {
+  artwork,
+  readFiles,
+  samples,
+  storageKey,
+  type Files,
+} from "./workspace";
 import "./computer.css";
 
 type FileName = keyof Files;
@@ -88,14 +94,42 @@ function Clock() {
   );
 }
 
-function previewDocument(files: Files) {
+type Artwork = Record<string, string>;
+/** The preview's pictures and font, inlined because its sandbox has no network. */
+async function loadArtwork(): Promise<Artwork> {
+  const entries = await Promise.all(
+    artwork.map(async (path) => {
+      const blob = await (await fetch(path)).blob();
+      const data = await new Promise<string>((done, fail) => {
+        const reader = new FileReader();
+        reader.onload = () => done(reader.result as string);
+        reader.onerror = () => fail(reader.error);
+        reader.readAsDataURL(blob);
+      });
+      return [path, data] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
+function previewDocument(files: Files, art: Artwork, settled = false) {
   // Static HTML/CSS only. The sandbox also assigns an isolated origin.
-  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><style>${files["style.css"]}</style>${files["index.html"]}`;
+  const page =
+    `<style>${files["style.css"]}</style>${files["index.html"]}`.replace(
+      /\/monitor\/[\w-]+\.\w+/g,
+      (path) => art[path] ?? path,
+    );
+  // Only the first view plays its entrance. Later edits show the finished page.
+  const still = settled
+    ? "<style>*{animation-delay:-60s!important}</style>"
+    : "";
+  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">${still}${page}`;
 }
 
 export default function Computer({ exit }: { exit: () => void }) {
   const [files, setFiles] = useState(readFiles);
-  const [preview, setPreview] = useState(() => previewDocument(files));
+  const [art, setArt] = useState<Artwork | null>(null);
+  const [preview, setPreview] = useState("");
   const [app, setApp] = useState<App>("Code");
   const [file, setFile] = useState<FileName>("index.html");
   const [large, setLarge] = useState(false);
@@ -110,9 +144,28 @@ export default function Computer({ exit }: { exit: () => void }) {
     return () => clearTimeout(timer.current);
   }, []);
   useEffect(() => {
-    const id = setTimeout(() => setPreview(previewDocument(files)), 220);
+    let open = true;
+    // Without the artwork the page still shows its words and colours.
+    loadArtwork()
+      .catch(() => ({}))
+      .then((loaded) => open && setArt(loaded));
+    return () => {
+      open = false;
+    };
+  }, []);
+  const rendered = useRef<Files | null>(null);
+  useEffect(() => {
+    if (!art || files === rendered.current) return;
+    const first = !rendered.current;
+    const id = setTimeout(
+      () => {
+        rendered.current = files;
+        setPreview(previewDocument(files, art, !first));
+      },
+      first ? 0 : 220,
+    );
     return () => clearTimeout(id);
-  }, [files]);
+  }, [files, art]);
   function save() {
     try {
       localStorage.setItem(storageKey, JSON.stringify(files));

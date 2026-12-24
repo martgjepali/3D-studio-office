@@ -112,7 +112,7 @@ The controls borrow those materials. A cream instrument panel sits below the roo
 
 **Key Characteristics:**
 
-- A single room with a circular view of the valley
+- A single wide room with a desk, fireside armchair with a leg rest and coffee bar around a circular view of the valley
 - Gold stars and a single interaction hint
 - Warm brass edges around cream and dark enamel surfaces
 
@@ -138,7 +138,7 @@ The Menu weight falls between the name and station readings. In dialogs, generou
 
 ## Layout
 
-An orthographic camera fits the projected room corners inside the available canvas. Visitors can orbit the open sides and zoom from 76% to 165%. Reserve screen space for the identity, star count, camera tools and environmental controls.
+An orthographic camera fits the projected room corners inside the available canvas. Visitors can orbit the open sides and zoom from 76% to 240%. Reserve screen space for the identity, star count, camera tools and environmental controls.
 
 The desktop station spans 56.87vw within 760–1040px bounds. Portrait layouts use a two-column station and bring the zoom, reset and help buttons up beside the star count. Short landscape screens use a 46px station with text-only readings.
 
@@ -155,7 +155,9 @@ The window and control buttons are round. The station moves from a 50px radius i
 ## Components
 
 - **Menu** pairs text with two horizontal strokes. Hover turns the trigger gold. Dialog navigation offers the same destinations as the room.
-- **Studio** uses original Three.js meshes, lights and animated joints. Hit testing follows the camera. WASD and arrow keys follow the screen axes. A single contextual hint sits below the room.
+- **Studio** combines Blender furniture with original Three.js meshes, lights and animated joints. The figure keeps toy proportions below an illustrated portrait head. Hit testing follows the camera. WASD and arrow keys follow the screen axes. A single contextual hint sits below the room. Plain cream plaster covers both walls.
+- **Fireside** bar appears above the hint while Mart sits by the fire. It uses the dark enamel of the camera tools, and the item in use turns pine. As the logs run out the flames shrink, gutter and leave cooling embers. The firewood marker then glows ember orange until a log is added.
+- **Preview page** is the sample site on the right monitor. The name, in deep dawn blue National Park capitals, stands in the sky behind a separate ridge layer.
 - **Mart OS** brings the camera to the monitor faces. The left screen contains the editor and files, and the right screen shows the live preview. Compact displays use a Desktop and Preview switch. Back to studio restores the game view.
 - **Station** groups Time, Weather and Season with previous and next chevrons. Pressing a reading advances it. Manual changes switch Auto off. A translucent brown wash marks hover.
 - **Auto** slides a cream thumb 22px to the right on the standard track. The track turns pine and the switch reports its checked state.
